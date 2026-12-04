@@ -35,6 +35,12 @@ the football side, **Janafari Jam** on the basketball side (below). In the code,
   abilities, the top attributes with EA's week-over-week diffs, and a one-tap "Add to my players".
 - Phone (≤600 px): one column, a bottom tab bar (My players · League · Add), sticky search, full-screen
   sheets. Tablet (601–1024 px): 2–3 columns, search on its own row. Desktop: 4 columns, one toolbar row.
+- **First-visit tour (spotlight).** A new device gets a 5–7 step guided tour once, a moment after the board draws: a gold ring on
+  the real control (sport switch, team chip, search, a player card, Add, Refresh, the ? button), a dimmed page, a small card with
+  Skip / Back / Next. Steps whose control is hidden on this screen are skipped; copy reads `SPORT`. Esc, Skip or a tap outside
+  closes it. Flag `janafari-tour-v1` (its own key). Replay: ? Playbook → Take a quick tour, ⋯ More → Take the quick tour, the
+  invite's Quick tour, or the link `?tour=1`. A device that already has a list or sport saved is not auto-toured.
+  Check: `python3 tools/test_tour.py` (Playwright; 3 sizes × 2 sports).
 - Every control is at least 44 px tall; the search field uses 16 px text so iOS does not zoom.
 - **Motion (2026-10-26).** A ratings week this device has not shown yet makes each player who moved in it glow green
   (up) or red (down) once, fading over 1.6 s, the first time his card or row scrolls into view. His ▲/▼ pill pops in

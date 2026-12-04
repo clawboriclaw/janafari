@@ -136,6 +136,7 @@ httpd, BASE = serve(SITE)
 with sync_playwright() as pw:
     b=pw.chromium.launch(); ctx=b.new_context(viewport={"width":1280,"height":900})
     ctx.route("**/*", offline)
+    ctx.add_init_script("try{localStorage.setItem('janafari-tour-v1','skipped')}catch(e){}")   # a visitor who has already seen the first-visit tour (it would cover the page)
     pg=ctx.new_page()
     errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: errs.append("console."+m.type+": "+m.text) if m.type=="error" else None)

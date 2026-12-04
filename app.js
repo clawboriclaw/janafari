@@ -1288,38 +1288,138 @@
      Help describes only what the page can do right now: the changes section and its action
      follow hasHistory(). "Show me" closes the Playbook FIRST, then opens the destination, so
      there is never a second sheet stacked under an invisible modal. */
-  var TOUR_KEY = "janafari-tour-v1";   // its own key: never the watchlist or history keys
-  var tourStep = 0;
-  function tourSteps() {
-    var nba = sport === "nba";
-    return [
-      { title: "Find a player", copy: "Tap ＋ Add — it's on the bottom bar on a phone, top-right on an iPad or PC — and type a name, a team or a position.",
-        art: '<div class="tour-tabbar"><span><i>★</i>My players</span><span><i>' + SPORT.icon + '</i>League</span><span class="hot"><i>＋</i>Add</span></div>' },
-      { title: "Add him to My players", copy: "Open his card and tap ☆ Add to my players. He shows up under ★ My players with his real " + SPORT.game + " rating.",
-        art: '<div class="tour-search"><span class="fake-input">⌕ Search the league…</span><div class="fake-row"><span class="portrait help-portrait" style="width:36px;height:36px"><span class="portrait-mono" style="line-height:32px;font-size:14px">J</span></span><b>Player name</b><span class="tour-pill">☆ Add to my players</span></div></div>' },
-      { title: "Read the rating", copy: "The big number is OVR — overall rating. 99 is the best. Tap any card for the player's position, age, " + (nba ? "size, badges" : "college, abilities") + " and top skills.",
-        art: '<div class="help-card"><span class="portrait help-portrait"><span class="portrait-mono">J</span></span><span class="help-card-body"><b>Player name</b><span><i class="pos-pill">' + (nba ? "PG" : "QB") + '</i> Team</span></span><span class="help-card-ovr"><b>OVR</b><small>overall</small></span></div>' }
-    ];
-  }
+  var TOUR_KEY = "janafari-tour-v1";   // its own key: never the watchlist, history, sport or theme keys. "" = never seen; any value = seen
+  var tourOn = null;                   // { i, steps, spot, tip, opener } while the spotlight tour is showing
+  var tourAutoTimer = 0, tourAutoOff = null;
   function tourState() { try { return localStorage.getItem(TOUR_KEY) || ""; } catch (e) { return ""; } }
   function setTourState(v) { try { localStorage.setItem(TOUR_KEY, v); } catch (e) {} }
-  function renderTour() {
-    var TOUR = tourSteps(), step = TOUR[tourStep];
-    el("tourStep").textContent = "Step " + (tourStep + 1) + " of " + TOUR.length;
-    el("tourTitle").textContent = step.title;
-    el("tourCopy").textContent = step.copy;
-    el("tourArt").innerHTML = step.art;
-    el("tourBack").hidden = tourStep === 0;
-    el("tourNext").textContent = tourStep === TOUR.length - 1 ? "Finish" : "Next";
-    el("tourNext").setAttribute("data-last", tourStep === TOUR.length - 1 ? "1" : "0");
+  function shown(node) { return !!(node && (node.offsetWidth || node.offsetHeight) && node.getClientRects().length); }
+  function firstShown(list) {
+    var i, n;
+    for (i = 0; i < list.length; i += 1) { n = document.querySelector(list[i]); if (shown(n)) { return { node: n, at: i }; } }
+    return null;
   }
-  function openTour(opener) {
-    tourStep = 0; renderTour();
-    ["helpModal", "moreModal"].forEach(closeModal);
-    showModal("tourModal", opener || el("helpButton"));
-    window.setTimeout(function () { try { el("tourNext").focus(); } catch (e) {} }, 40);   // Back is hidden on step 1: focus must land on a VISIBLE control or the trap has nothing to hold
+  // The steps: every line of copy comes from SPORT, never a hard-coded sport. `find` lists selectors, first one on screen wins;
+  // a step whose element is missing or hidden (this sport, this screen size) is skipped, never pointed at nothing.
+  function tourSteps() {
+    return [
+      { find: ["#sportSwitch"], title: "Pick your game",
+        copy: function () { return "You're looking at " + SPORT.game + ". Tap the other game to switch. Each game keeps its own list."; } },
+      { find: ["#teamChip"], title: "Pick a team",
+        copy: function () { return "Tap here, then a logo, to see everyone on that team."; } },
+      { find: [".toolbar .search-box"], title: "Search anyone",
+        copy: function () { return "Type a name or a team. Every player rated in " + SPORT.game + " is here."; } },
+      { find: [".pcard", "tr.prow"], title: "Read a card",
+        copy: function () { return "The big number is OVR, the player's overall rating. 99 is the best. Tap a card to see more."; } },
+      { find: ["#addButton", "#addTab"], title: "Make your own list",
+        copy: function () { return "Tap ＋ Add and find a player. Then tap ☆ Add to my players. He goes under ★ My players."; } },
+      { find: ["#updateButton", "#moreButton"], title: "Fresh ratings",
+        copy: function (at) { return (at ? "Tap ⋯ More, then Refresh" : "Tap ↻ Refresh") + " to check for new ratings. Old weeks are saved, so you can see who moved."; } },
+      { find: ["#helpButton", "#moreButton"], title: "Need this again?",
+        copy: function (at) { return (at ? "Tap ⋯ More, then Help" : "Tap ? any time") + " for the Playbook. It has this tour too."; } }
+    ];
   }
-  function endTour(how) { setTourState(how); closeModal("tourModal"); if (how === "done") { showToast("You're all set — go find a player"); } }
+  // Resolve the steps that can be shown right now (and drop one whose element an earlier step already used).
+  function tourPlan() {
+    var plan = [], used = [], all = tourSteps(), i, hit;
+    for (i = 0; i < all.length; i += 1) {
+      hit = firstShown(all[i].find);
+      if (hit && used.indexOf(hit.node) < 0) { used.push(hit.node); plan.push({ title: all[i].title, text: all[i].copy(hit.at), node: hit.node }); }
+    }
+    return plan;
+  }
+  function tourPlace() {
+    if (!tourOn) { return; }
+    var st = tourOn.steps[tourOn.i], t = st.node, tip = tourOn.tip, spot = tourOn.spot, vw = window.innerWidth, vh = window.innerHeight;
+    if (!shown(t)) { return; }
+    var r = t.getBoundingClientRect(), pad = 6;
+    var top = Math.max(0, r.top - pad), left = Math.max(0, r.left - pad);
+    var w = Math.min(vw, r.right + pad) - left, h = Math.min(vh, r.bottom + pad) - top;
+    spot.style.top = top + "px"; spot.style.left = left + "px"; spot.style.width = Math.max(w, 0) + "px"; spot.style.height = Math.max(h, 0) + "px";
+    var tw = tip.offsetWidth, th = tip.offsetHeight, below = vh - (top + h), above = top, y;
+    if (below >= th + 14 || below >= above) { y = top + h + 12; } else { y = top - th - 12; }
+    y = Math.max(8, Math.min(y, vh - th - 8));
+    var x = Math.max(8, Math.min(left + w / 2 - tw / 2, vw - tw - 8));
+    tip.style.top = y + "px"; tip.style.left = x + "px";
+  }
+  var tourRaf = 0;
+  function tourSoon() { if (tourRaf) { return; } tourRaf = (window.requestAnimationFrame || window.setTimeout)(function () { tourRaf = 0; tourPlace(); }); }
+  function tourShowStep() {
+    var T = tourOn, st = T.steps[T.i], last = T.i === T.steps.length - 1, tip = T.tip;
+    clear(tip);
+    tip.appendChild(textNode("h3", "tour-title", st.title));
+    tip.appendChild(textNode("p", "tour-text", st.text));
+    var row = document.createElement("div"); row.className = "tour-row";
+    row.appendChild(textNode("span", "tour-n", (T.i + 1) + " / " + T.steps.length));
+    var skip = textNode("button", "button button-quiet tour-skip", "Skip"); skip.type = "button"; skip.setAttribute("aria-label", "Skip the tour");
+    skip.addEventListener("click", function () { endTour("skipped"); }); row.appendChild(skip);
+    if (T.i) { var back = textNode("button", "button button-quiet tour-back", "Back"); back.type = "button"; back.addEventListener("click", function () { T.i -= 1; tourShowStep(); }); row.appendChild(back); }
+    var next = textNode("button", "button button-gold tour-next", last ? "Done" : "Next"); next.type = "button";
+    next.addEventListener("click", function () { if (last) { endTour("done"); } else { T.i += 1; tourShowStep(); } });
+    row.appendChild(next); tip.appendChild(row);
+    tip.setAttribute("aria-label", "Quick tour, step " + (T.i + 1) + " of " + T.steps.length);
+    var t = st.node, still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (t.closest && t.closest(".topbar")) { window.scrollTo(0, 0); }
+    else { try { t.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" }); } catch (e) { t.scrollIntoView(); } }
+    tourPlace();
+    window.setTimeout(tourSoon, 350);
+    try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
+  }
+  function tourKey(e) {
+    if (!tourOn) { return; }
+    if (e.keyCode === 27) { e.preventDefault(); e.stopPropagation(); endTour("skipped"); return; }
+    if (e.keyCode === 9) {   // Tab stays inside the tip
+      var b = tourOn.tip.querySelectorAll("button"), f = b[0], l = b[b.length - 1];
+      if (!tourOn.tip.contains(document.activeElement)) { e.preventDefault(); (e.shiftKey ? l : f).focus(); }
+      else if (e.shiftKey && document.activeElement === f) { e.preventDefault(); l.focus(); }
+      else if (!e.shiftKey && document.activeElement === l) { e.preventDefault(); f.focus(); }
+    }
+  }
+  function tourTap(e) {   // any tap outside the tip closes the tour (and is not passed on to the page underneath)
+    if (!tourOn || tourOn.tip.contains(e.target)) { return; }
+    e.preventDefault(); e.stopPropagation(); endTour("skipped");
+  }
+  function endTour(how) {
+    var T = tourOn; if (!T) { return; }
+    tourOn = null;
+    document.removeEventListener("keydown", tourKey, true); document.removeEventListener("click", tourTap, true);
+    window.removeEventListener("resize", tourSoon); window.removeEventListener("scroll", tourSoon, true);
+    if (T.spot.parentNode) { T.spot.parentNode.removeChild(T.spot); }
+    if (T.tip.parentNode) { T.tip.parentNode.removeChild(T.tip); }
+    setTourState(how || "skipped");
+    try { if (T.opener && T.opener.focus && document.body.contains(T.opener)) { T.opener.focus({ preventScroll: true }); } } catch (e) {}
+  }
+  function startTour(opener) {
+    cancelAutoTour();
+    if (tourOn || document.querySelector(".modal:not([hidden])")) { return; }
+    var plan = tourPlan(); if (!plan.length) { return; }
+    var spot = document.createElement("div"); spot.className = "tour-spot"; spot.setAttribute("aria-hidden", "true");
+    var tip = document.createElement("div"); tip.className = "tour-tip"; tip.setAttribute("role", "dialog");
+    spot.style.transition = tip.style.transition = "none";   // first placement jumps into place; the glide is only between steps
+    document.body.appendChild(spot); document.body.appendChild(tip);
+    window.setTimeout(function () { spot.style.transition = tip.style.transition = ""; }, 80);
+    tourOn = { i: 0, steps: plan, spot: spot, tip: tip, opener: opener || document.activeElement };
+    document.addEventListener("keydown", tourKey, true); document.addEventListener("click", tourTap, true);
+    window.addEventListener("resize", tourSoon); window.addEventListener("scroll", tourSoon, true);
+    tourShowStep();
+  }
+  // First visit: starts by itself once, a moment after the board is drawn. A tap or key in that moment calls it off
+  // (the visitor is already exploring). Someone with a saved list from before the tour existed is not a new visitor.
+  function cancelAutoTour() {
+    if (tourAutoTimer) { window.clearTimeout(tourAutoTimer); tourAutoTimer = 0; }
+    if (tourAutoOff) { document.removeEventListener("pointerdown", tourAutoOff, true); document.removeEventListener("keydown", tourAutoOff, true); tourAutoOff = null; }
+  }
+  var tourAutoDone = false;
+  function armAutoTour() {
+    if (tourAutoDone) { return; }
+    tourAutoDone = true;
+    var forced = /[?&]tour=1\b/.test(window.location.search || "");
+    if (forced) { try { if (window.history && window.history.replaceState) { window.history.replaceState(null, "", window.location.pathname + window.location.search.replace(/([?&])tour=1\b&?/, "$1").replace(/[?&]$/, "") + window.location.hash); } } catch (e) {} }
+    if (!forced && (tourState() || RETURNING)) { return; }
+    tourAutoOff = function () { cancelAutoTour(); setTourState("skipped"); };
+    document.addEventListener("pointerdown", tourAutoOff, true); document.addEventListener("keydown", tourAutoOff, true);
+    tourAutoTimer = window.setTimeout(function () { tourAutoTimer = 0; cancelAutoTour(); startTour(null); }, 700);
+  }
   function renderHelpState() {
     el("helpChangesCopy").textContent = hasHistory()
       ? "On a card, ▲ means his rating went up since last week; ▼ means down. ▲▼ Movers puts the biggest jumps up and the biggest drops side by side."
@@ -1424,11 +1524,11 @@
     el("playMore").addEventListener("click", function () { closeModal("moreModal"); openGame(el("moreButton")); });
     el("playMoreNba").addEventListener("click", function () { closeModal("moreModal"); openGame(el("moreButton")); });
     el("helpMore").addEventListener("click", function () { openHelp(el("moreButton")); });
-    el("inviteTour").addEventListener("click", function (e) { openTour(e.currentTarget); });
-    el("tourStart").addEventListener("click", function () { openTour(el("helpButton")); });
-    el("tourNext").addEventListener("click", function () { if (el("tourNext").getAttribute("data-last") !== "1") { tourStep += 1; renderTour(); el("tourNext").focus(); } else { endTour("done"); } });
-    el("tourBack").addEventListener("click", function () { if (tourStep > 0) { tourStep -= 1; renderTour(); el("tourBack").hidden ? el("tourNext").focus() : el("tourBack").focus(); } });
-    el("tourSkip").addEventListener("click", function () { endTour("skipped"); });
+    // The Playbook / More / invite entries close their sheet first, then start the spotlight tour on the page underneath.
+    function replayTour(opener) { ["helpModal", "moreModal"].forEach(closeModal); window.setTimeout(function () { startTour(opener); }, 60); }
+    el("inviteTour").addEventListener("click", function (e) { replayTour(e.currentTarget); });
+    el("tourStart").addEventListener("click", function () { replayTour(el("helpButton")); });
+    el("tourMore").addEventListener("click", function () { replayTour(el("moreButton")); });
     Array.prototype.forEach.call(document.querySelectorAll(".help-go"), function (b) { b.addEventListener("click", function () { helpGo(b.getAttribute("data-go")); }); });
     Array.prototype.forEach.call(document.querySelectorAll(".help-nav a"), function (a) {   // jump links scroll inside the sheet, never the page
       a.addEventListener("click", function (e) { e.preventDefault(); var t = document.querySelector(a.getAttribute("href")); if (t) { t.scrollIntoView(); var h = t.querySelector("h3"); if (h) { h.setAttribute("tabindex", "-1"); h.focus(); } } });
@@ -1466,7 +1566,7 @@
     // ever the explicit Remove next to a name.
     el("faKeep").addEventListener("click", function () { closeModal("faModal"); });
     document.addEventListener("keydown", function (event) {
-      if (event.keyCode === 27) { ["gameModal", "hoopsModal", "tourModal", "helpModal", "moreModal", "playerModal", "addModal", "teamModal", "faModal"].forEach(closeModal); }
+      if (event.keyCode === 27) { ["gameModal", "hoopsModal", "helpModal", "moreModal", "playerModal", "addModal", "teamModal", "faModal"].forEach(closeModal); }
       trapFocus(event);
     });
     var lastPhone = window.innerWidth <= 600, resizeTimer;
@@ -1487,6 +1587,8 @@
     var b = textNode("button", "button button-gold", "Try again"); b.type = "button"; b.addEventListener("click", function () { window.location.reload(); }); box.appendChild(b);
   }
   var booted = false;
+  // A device that already has a list or a sport choice from before the tour existed is not a new visitor: read BEFORE anything is saved.
+  var RETURNING = (function () { try { return !!(localStorage.getItem(SPORTS.nfl.storageKey) || localStorage.getItem(SPORTS.nba.storageKey) || localStorage.getItem(SPORT_KEY_STORAGE)); } catch (e) { return false; } }());
   // Load one sport's feed, history and definitions, then draw. Called at boot and on every switch;
   // events are bound exactly once. The other sport's watchlist and weeks are untouched (separate keys).
   function loadSport(which) {
@@ -1520,6 +1622,7 @@
         if (!booted) { bindEvents(); booted = true; }
         render();
         el("loading").hidden = true;
+        armAutoTour();
         // The board is on screen; fetch the free agents now so the team picker has them, and ask about
         // any watched player who has just become one.
         loadFree(function () { render(); askAboutFreeAgents(); });
@@ -1535,7 +1638,8 @@
   }
   function switchSport(which) {
     if (!SPORTS[which] || which === sport) { return; }
-    ["gameModal", "hoopsModal", "tourModal", "helpModal", "moreModal", "playerModal", "addModal", "teamModal", "faModal"].forEach(closeModal);
+    if (tourOn) { endTour("skipped"); }
+    ["gameModal", "hoopsModal", "helpModal", "moreModal", "playerModal", "addModal", "teamModal", "faModal"].forEach(closeModal);
     loadSport(which);
     // a ?sport= in the address would win again on reload, so drop it: the switch is now the choice
     try { if (window.history && window.history.replaceState && /[?&]sport=/.test(window.location.search)) { window.history.replaceState(null, "", window.location.pathname + window.location.hash); } } catch (e) {}

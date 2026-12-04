@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
   <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=40">
+  <link rel="stylesheet" href="styles.css?v=41">
   <script>
     // Set the theme BEFORE first paint so a dark-mode visitor never sees a white flash.
     (function () {
@@ -228,6 +228,7 @@
       </div>
       <div class="modal-body">
         <button class="backup-action" id="helpMore" type="button"><b>? Help · Janafari Playbook</b><span>What to tap, what the numbers mean, where your players go</span></button>
+        <button class="backup-action" id="tourMore" type="button"><b>Take the quick tour</b><span>A few short steps that show you around</span></button>
         <button class="backup-action" id="playMore" type="button" data-sport="nfl"><b>🏈 Play End Zone Run</b><span>Tap to jump. Reach the end zone.</span></button>
         <button class="backup-action" id="playMoreNba" type="button" data-sport="nba"><b>Play Janafari Jam</b><span>Two-on-two, one button, random rules every basket.</span></button>
         <button class="backup-action" id="refreshMore" type="button"><b>↻ Refresh ratings</b><span>Get what today's check found</span></button>
@@ -338,25 +339,6 @@
     </div>
   </div>
 
-  <div class="modal" id="tourModal" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden>
-    <div class="modal-backdrop" data-close="tour"></div>
-    <div class="modal-sheet tour-sheet">
-      <div class="modal-head">
-        <div><div class="kicker" id="tourStep">Step 1 of 3</div><h2 id="tourTitle">Find a player</h2></div>
-        <button class="close-button" type="button" data-close="tour" aria-label="Close">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div class="tour-art" id="tourArt" aria-hidden="true"></div>
-        <p class="tour-copy" id="tourCopy"></p>
-      </div>
-      <div class="modal-foot tour-foot">
-        <button class="button button-quiet" id="tourBack" type="button">Back</button>
-        <button class="button button-quiet" id="tourSkip" type="button">Skip</button>
-        <button class="button button-gold" id="tourNext" type="button">Next</button>
-      </div>
-    </div>
-  </div>
-
   <div class="modal" id="gameModal" role="dialog" aria-modal="true" aria-labelledby="gameTitle" hidden>
     <div class="modal-backdrop" data-close="game"></div>
     <div class="modal-sheet game-sheet">
@@ -442,7 +424,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=40"></script>
+  <script src="app.js?v=41"></script>
   <script>
     (function () {
       var root = document.documentElement;
