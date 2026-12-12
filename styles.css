@@ -302,17 +302,34 @@ html[data-theme="dark"] .chip.active { border-color: #fdbb30; border-color: var(
 .view-btn.active .view-ic rect { fill: currentColor; stroke: none; }
 
 .week-row .chip { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; width: 100%; max-width: 360px; }   /* a select must shrink on a 320px phone */
+/* First-use invitation: one short gold-tinted strip (about 64-76px on a phone). Title left, Pick players + Quick tour + close in one row;
+   every button keeps its 44px tap height. The long explanation only shows from tablet up. */
 .invite {
   position: relative; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
   -webkit-box-align: center; -webkit-align-items: center; align-items: center;
-  margin: 6px 0 2px; padding: 8px 44px 8px 12px;
-  border-radius: 14px; border: 1px solid #fdbb30; border-color: var(--gold);
-  background: #fff8e3; color: #0b1f3a;
+  margin: 6px 0 2px; padding: 10px 0 10px 12px;
+  border-radius: 14px; border: 1px dashed rgba(184,134,11,.5);
+  background: #fff3d1; background: rgba(253,187,48,.18); color: #0b1f3a;
 }
-html[data-theme="dark"] .invite { background: #1a2740; color: #eef3f9; }
-.invite-text { -webkit-box-flex: 1; -webkit-flex: 1 1 180px; flex: 1 1 180px; margin: 2px 12px 2px 0; font-size: 13px; line-height: 1.35; }
-.invite .button { margin: 4px 0; }
-.invite-close { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; background: transparent; color: inherit; font-size: 24px; border-radius: 10px; opacity: .7; }
+html[data-theme="dark"] .invite { background: rgba(253,187,48,.10); border-color: rgba(253,187,48,.38); color: #eef3f9; }
+.invite-text { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; margin: 2px 8px 2px 0; font-size: 13px; line-height: 1.3; }
+.invite-text b { font-size: 15px; font-weight: 900; white-space: nowrap; }
+.invite-sub, .invite-quick { display: none; }
+.invite .button { margin: 0 0 0 4px; padding: 0 10px; font-size: 13px; font-weight: 700; }
+.invite .invite-tour { margin-left: 4px; padding: 0 6px; background: transparent; border-color: transparent; text-decoration: underline; }
+.invite .invite-pick:hover { background: #ffd067; }
+.invite .invite-pick:disabled, .invite .invite-tour:disabled { opacity: .45; cursor: default; }
+.invite .invite-tour:hover { background: rgba(11,31,58,.08); }
+html[data-theme="dark"] .invite .invite-tour:hover { background: rgba(255,255,255,.10); }
+.invite .button:active { -webkit-transform: scale(.96); transform: scale(.96); }
+.invite-close { position: static; margin-right: 2px; -webkit-flex: 0 0 auto; flex: 0 0 auto; width: 44px; height: 44px; margin-left: 2px; border: 0; background: transparent; color: inherit; font-size: 24px; border-radius: 10px; opacity: .7; }
+.invite-close:hover { opacity: 1; background: rgba(11,31,58,.08); }
+html[data-theme="dark"] .invite-close:hover { background: rgba(255,255,255,.10); }
+.invite-close:active { -webkit-transform: scale(.94); transform: scale(.94); }
+.invite-close:disabled { opacity: .3; cursor: default; }
+@media (min-width: 601px) { .invite-sub, .invite-quick { display: inline; } .invite-text { font-size: 13px; } .invite-text b { margin-right: 4px; } .invite .button { margin-left: 8px; } .invite .invite-tour { margin-left: 4px; } }
+@media (max-width: 380px) { .invite { padding-left: 10px; } .invite-text { margin-right: 4px; } .invite-text b { font-size: 14px; } .invite .button { margin-left: 2px; padding: 0 8px; } .invite .invite-tour { padding: 0 4px; } .invite-close { margin-left: 0; margin-right: 0; } }
+@media (prefers-reduced-motion: reduce) { .invite .button:active, .invite-close:active { -webkit-transform: none; transform: none; } }
 .board-note { margin: 8px 0 0; color: #5b6b7c; color: var(--muted); font-size: 13px; }
 
 /* ---------- Movers board: two ranked columns, biggest move first ---------- */
@@ -603,7 +620,6 @@ html[data-theme="dark"] .stat-bar { background: #22344d; }
 .help-card-ovr { text-align: center; }
 .help-card-ovr b { display: block; font-size: 24px; line-height: 1; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
 .help-card-ovr small { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #5b6b7c; color: var(--muted); }
-.invite .invite-tour { margin-left: 8px; }   /* `.invite .button` out-ranked the bare class and the two buttons touched */
 
 /* ---------- quick tour (spotlight + tip card) ----------
    One bright ring around the real element, a dimmed page, a small card. z-index 40 sits over the tab bar (10) and the sheets (20).
