@@ -282,9 +282,12 @@
     if (dropped && window.console && console.warn) { console.warn("Janafari: dropped " + dropped + " bad row" + (dropped === 1 ? "" : "s") + " from the " + label + " feed"); }
     return out;
   }
+  // A feed is usable when it has an iteration id, a believable number of rows, and at least one row that is fully usable
+  // (a name and a rating). WHERE that row sits does not matter: a rating-less row first must not hide 527 good players.
+  // The rating-less rows themselves are kept and shown as "—".
   function validFeed(doc) {
-    return !!(doc && doc.iteration && typeof doc.iteration.id === "string" && isArray(doc.players) && doc.players.length > 100
-      && doc.players[0] && typeof doc.players[0].ovr === "number" && typeof doc.players[0].name === "string");
+    if (!(doc && doc.iteration && typeof doc.iteration.id === "string" && isArray(doc.players) && doc.players.length > 100)) { return false; }
+    return doc.players.some(function (p) { return p && typeof p.ovr === "number" && typeof p.name === "string" && p.name !== ""; });
   }
   function loadState() {
     var raw = null;
@@ -1525,6 +1528,7 @@
     el("searchInput").addEventListener("input", function () {
       var v = this.value;
       window.clearTimeout(searchTimer);
+      if (!DATA) { return; }   // feed still loading (sport switch): the text stays in the field and the first render reads it
       searchTimer = window.setTimeout(function () { if (!DATA) { return; } searchTerm = v; resetAndRedraw(); }, 150);   // one redraw per pause, not per keystroke
     });
     el("searchClear").addEventListener("click", function () { el("searchInput").value = ""; searchTerm = ""; resetAndRedraw(); el("searchInput").focus(); });
@@ -1533,6 +1537,15 @@
       button.addEventListener("click", function () { var f = this.getAttribute("data-filter"); activeFilter = f === "movers" && activeFilter === "movers" ? "all" : f; resetAndRedraw(); });
     });
     el("moreButtonList").addEventListener("click", function () { shownLimit += PAGE; redraw(); });
+    // The strip scrolls sideways on a phone and a half-visible button is not scrolled into view by focus: bring the whole
+    // button (plus the 28 px edge fade) into view, so its keyboard ring is never cut by the strip.
+    Array.prototype.forEach.call(document.querySelectorAll(".statline .stat-btn"), function (btn) {
+      btn.addEventListener("focus", function () {
+        var strip = btn.parentNode, l = btn.offsetLeft, r = l + btn.offsetWidth;
+        if (l < strip.scrollLeft) { strip.scrollLeft = l; }
+        else if (r + 28 > strip.scrollLeft + strip.clientWidth) { strip.scrollLeft = r + 28 - strip.clientWidth; }
+      });
+    });
     el("riserStat").addEventListener("click", function () { openMovers("up"); });
     el("fallerStat").addEventListener("click", function () { openMovers("down"); });
     el("teamChip").addEventListener("click", openTeams);
@@ -1648,6 +1661,7 @@
         noteFreshWeek();
         if (!state.watchlist.length && tab === "watch") { tab = "league"; }
         if (!booted) { bindEvents(); booted = true; }
+        searchTerm = el("searchInput").value;   // typed for THIS sport while its feed was still loading: apply it at the first render, never drop it
         render();
         el("loading").hidden = true;
         armAutoTour();

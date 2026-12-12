@@ -10,7 +10,7 @@ import functools, http.server, json, os, re, shutil, socket, sys, tempfile, thre
 
 from playwright.sync_api import sync_playwright
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.environ.get("JANAFARI_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # JANAFARI_ROOT: run these checks against another checkout (e.g. the pre-fix code)
 checks = {"n": 0}
 fails = []
 
@@ -215,6 +215,119 @@ def run(pw_browser, clean_base, bad_base):
     ctx.close()
 
 
+# ---- pt814 review findings: focus ring on the scoreboard strip, search typed during a sport switch, rating-less FIRST row ----
+RING_JS = """id => {
+  const el = document.getElementById(id), cs = getComputedStyle(el), r = el.getBoundingClientRect();
+  const w = parseFloat(cs.outlineWidth) || 0, off = parseFloat(cs.outlineOffset) || 0, shown = cs.outlineStyle !== 'none' && w > 0;
+  const grow = off + w;   // the ring's outer edge sits this far outside the border box (negative offset = inside)
+  const ring = {l: r.left - grow, t: r.top - grow, r: r.right + grow, b: r.bottom + grow};
+  const clips = [{who: 'viewport', l: 0, t: 0, r: innerWidth, b: innerHeight}];
+  for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+    const s = getComputedStyle(a);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const b = a.getBoundingClientRect();   // clip = padding box of the scroll/hidden ancestor
+    clips.push({who: a.className || a.tagName, l: b.left + a.clientLeft, t: b.top + a.clientTop,
+                r: b.left + a.clientLeft + a.clientWidth, b: b.top + a.clientTop + a.clientHeight,
+                x: s.overflowX !== 'visible', y: s.overflowY !== 'visible'});
+  }
+  const cut = [];
+  for (const c of clips) {
+    const X = c.who === 'viewport' || c.x, Y = c.who === 'viewport' || c.y;
+    if (X && ring.l < c.l - 0.5) cut.push(c.who + ':left'); if (X && ring.r > c.r + 0.5) cut.push(c.who + ':right');
+    if (Y && ring.t < c.t - 0.5) cut.push(c.who + ':top'); if (Y && ring.b > c.b + 0.5) cut.push(c.who + ':bottom');
+  }
+  return {shown, w, off, color: cs.outlineColor, active: document.activeElement === el, cut};
+}"""
+
+
+def tab_to(page, el_id):
+    page.evaluate("document.activeElement && document.activeElement.blur(); window.scrollTo(0, 0)")
+    for _ in range(40):
+        page.keyboard.press("Tab")
+        if page.evaluate("id => document.activeElement && document.activeElement.id === id", el_id):
+            return True
+    return False
+
+
+def focus_ring_checks(browser, base):
+    for sport, query in (("nba", "?sport=nba"), ("nfl", "")):
+        for width in (1440, 390):
+            for theme in ("light", "dark"):
+                ctx, page, errs, _ = new_page(browser, base, query, {"janafari-theme": theme})
+                page.set_viewport_size({"width": width, "height": 900})
+                page.evaluate("t => document.documentElement.setAttribute('data-theme', t)", theme)
+                ready(page)
+                for btn in ("riserStat", "fallerStat"):
+                    tag = f"focus ring {sport} {width}px {theme} #{btn}"
+                    if not page.is_visible("#" + btn):
+                        ok(False, tag + ": button not visible"); continue
+                    ok(tab_to(page, btn), tag + ": could not Tab to the button")
+                    page.wait_for_timeout(150)
+                    info = page.evaluate(RING_JS, btn)
+                    ok(info["active"] and info["shown"] and info["w"] >= 3, tag + f": ring not drawn {info}")
+                    ok(info["cut"] == [], tag + f": ring clipped by {info['cut']}")
+                    ok(info["color"] == "rgb(253, 187, 48)", tag + f": ring colour changed to {info['color']} (gold on the dark masthead)")
+                ctx.close()
+
+
+def switch_search_checks(browser, base):
+    # Octo's repro: delay the NBA feed, switch from football, type before the feed arrives, expect the filter on first render.
+    def slow(page):
+        def handler(route):
+            page.wait_for_timeout(1500)
+            route.continue_()
+        page.route("**/data/nba/ratings.json*", handler)
+    ctx, page, errs, _ = new_page(browser, base, "", {}, slow)
+    ready(page)
+    page.click("[data-sport-pick=nba]")
+    page.fill("#searchInput", "Wembanyama")
+    page.wait_for_timeout(500)   # past the 150 ms debounce, still before the feed
+    ok(page.evaluate("document.documentElement.getAttribute('data-sport')") == "nba", "switch search: did not switch to nba")
+    ready(page)
+    page.wait_for_timeout(1200)  # let the free-agent render land too
+    ok(card_count(page) == 1, f"switch search: {card_count(page)} cards after load, wanted exactly 1 for 'Wembanyama'")
+    ok(page.input_value("#searchInput") == "Wembanyama", "switch search: the typed text left the field")
+    ok("Wembanyama" in (page.inner_text(".pcard-name") if card_count(page) else ""), "switch search: the card is not Wembanyama")
+    ok(errs == [], f"switch search page errors {errs}")
+    ctx.close()
+    # a search typed for the OLD sport is still cancelled by the switch (the timer must not leak across)
+    ctx, page, errs, _ = new_page(browser, base, "", {}, slow)
+    ready(page)
+    page.fill("#searchInput", "zzz"); page.click("[data-sport-pick=nba]")
+    page.wait_for_timeout(400); ready(page); page.wait_for_timeout(1000)
+    ok(page.input_value("#searchInput") == "" and card_count(page) > 1, "switch search: the old sport's queued search leaked into the new sport")
+    ok(errs == [], f"switch search (old text) page errors {errs}")
+    ctx.close()
+
+
+def ratingless_first_checks(browser, base):
+    import urllib.request
+    feed = json.load(urllib.request.urlopen(base + "/data/nba/ratings.json"))
+    rows = feed["players"]
+    first = dict(rows[0], id=990100, name="Zed Ratingless", ovr=None)
+    first.pop("abilities", None)
+    for where in ("first", "last"):
+        doc = dict(feed, players=[first] + rows if where == "first" else rows + [first])
+        def route(page, doc=doc):
+            page.route("**/data/nba/ratings.json*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(doc)))
+        ctx, page, errs, _ = new_page(browser, base, "?sport=nba", {}, route)
+        tag = f"rating-less row {where}"
+        try:
+            ready(page)
+        except Exception as e:
+            ok(False, f"{tag}: board did not render ({page.inner_text('#loading')[:80]!r})"); ctx.close(); continue
+        rated = page.inner_text("#trackedCount").strip()
+        ok(rated == str(len([p for p in rows if isinstance(p.get('ovr'), (int, float))])), f"{tag}: rated count {rated!r}, the {len(rows)} real rows should all still count")
+        ok(card_count(page) > 1, f"{tag}: board shows {card_count(page)} cards")
+        ok("looks wrong" not in page.inner_text("body"), f"{tag}: feed rejected")
+        search(page, "Zed Ratingless")
+        ok(card_count(page) == 1, f"{tag}: the rating-less row is not on the board ({card_count(page)} cards)")
+        shown = page.locator(".pcard .ovr").first.inner_text().strip() if card_count(page) == 1 else None
+        ok(shown is not None and shown.startswith("—") and not any(ch.isdigit() for ch in shown), f"{tag}: rating shows {shown!r}, wanted —")
+        ok(errs == [], f"{tag} page errors {errs}")
+        ctx.close()
+
+
 def names_first(base):
     import urllib.request
     return json.load(urllib.request.urlopen(base + "/data/ratings.json"))["players"][0]["name"]
@@ -231,6 +344,9 @@ def main():
         with sync_playwright() as p:
             b = p.chromium.launch(args=["--no-sandbox"])
             run(b, f"http://127.0.0.1:{p1}", f"http://127.0.0.1:{p2}")
+            focus_ring_checks(b, f"http://127.0.0.1:{p1}")
+            switch_search_checks(b, f"http://127.0.0.1:{p1}")
+            ratingless_first_checks(b, f"http://127.0.0.1:{p1}")
             b.close()
     finally:
         s1.shutdown(); s2.shutdown(); shutil.rmtree(tmp, ignore_errors=True)
