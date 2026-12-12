@@ -173,7 +173,7 @@
   // Point the page at one sport: team lookups, the html[data-sport] hook that shows/hides the
   // other sport's copy, the document title and the League tab's ball. Data is loaded separately.
   function applySport(which) {
-    sport = SPORTS[which] ? which : "nfl"; SPORT = SPORTS[sport];
+    sport = knownSport(which) ? which : "nfl"; SPORT = SPORTS[sport];
     teamColors = {}; knownTeam = {};
     SPORT.teams.forEach(function (t) { teamColors[t.abbr] = t.color; knownTeam[t.abbr] = true; });
     document.documentElement.setAttribute("data-sport", sport);
@@ -226,11 +226,11 @@
   function snapDay(s) { return formatDate(s && DATA && s.id === DATA.iteration.id ? DATA.fetched : (s && s.date)); }
   // 2K names its updates by date ("Nov. 19, 2026"): repeating that date beside it says nothing.
   function sameDay(label, day) { return String(label || "").replace(/\./g, "") === String(day || "").replace(/\./g, ""); }
-  function teamText(p) { return p.team === "FA" ? "Free agent" : p.team + " · " + p.teamName; }
+  function teamText(p) { return p.team === "FA" ? "Free agent" : (p.team ? p.team + (p.teamName ? " · " + p.teamName : "") : "Team unknown"); }
   // The top tier of an ability/badge: "x" for the headline kind, "star" for the next, "" for none.
   //   Madden: X-Factor → "x", Superstar → "star".   2K: Legend or Hall of Fame → "x", everything else "" (Gold is too common).
   function abilityTier(a) {
-    var t = String(a.type || "");
+    var t = String(a && a.type || "");
     if (sport === "nba") { return /legend|hall of fame/i.test(t) ? "x" : ""; }
     return /x-factor/i.test(t) ? "x" : "star";
   }
@@ -266,6 +266,22 @@
     }
     return true;
   }
+  // Only the sports we ship: a saved "constructor" or "toString" is a property of every object, not a sport.
+  function knownSport(which) { return which === "nfl" || which === "nba"; }
+  // Check every row of a feed ONCE, as it loads: a null or id-less row is dropped (console.warn), a missing name or
+  // team becomes "", and an abilities list keeps only entries with a label. Nothing below has to re-check.
+  function cleanRows(list, label) {
+    if (!isArray(list)) { return list; }
+    var out = [], dropped = 0;
+    list.forEach(function (p) {
+      if (!p || typeof p !== "object" || isArray(p) || (typeof p.id !== "string" && typeof p.id !== "number")) { dropped += 1; return; }
+      ["name", "team", "teamName", "teamFull"].forEach(function (k) { if (typeof p[k] !== "string") { p[k] = ""; } });
+      p.abilities = isArray(p.abilities) ? p.abilities.filter(function (a) { return a && typeof a === "object" && typeof a.label === "string"; }) : [];
+      out.push(p);
+    });
+    if (dropped && window.console && console.warn) { console.warn("Janafari: dropped " + dropped + " bad row" + (dropped === 1 ? "" : "s") + " from the " + label + " feed"); }
+    return out;
+  }
   function validFeed(doc) {
     return !!(doc && doc.iteration && typeof doc.iteration.id === "string" && isArray(doc.players) && doc.players.length > 100
       && doc.players[0] && typeof doc.players[0].ovr === "number" && typeof doc.players[0].name === "string");
@@ -291,10 +307,11 @@
     try { raw = window.localStorage.getItem(SPORT.legacyKey); } catch (e) {}
     if (!raw) { return; }
     try { legacy = JSON.parse(raw); } catch (e) { return; }
-    if (!legacy || !legacy.players) { return; }
+    if (!legacy || !isArray(legacy.players)) { return; }
     var index = {};
     DATA.players.forEach(function (p) { index[slugify(p.name)] = p.id; });
     legacy.players.forEach(function (p) {
+      if (!p || typeof p.name !== "string") { return; }
       var id = index[slugify(p.name)];
       if (id && state.watchlist.indexOf(id) === -1) { state.watchlist.push(id); }
     });
@@ -380,7 +397,7 @@
       if (cb) { cb(FREE); }
     };
     if (!SPORT.freeUrl) { done([]); return; }
-    fetchJson(SPORT.freeUrl, function (doc) { done(doc && isArray(doc.players) ? doc.players : []); }, function () { done([]); });
+    fetchJson(SPORT.freeUrl, function (doc) { done(doc && isArray(doc.players) ? cleanRows(doc.players, "free agents") : []); }, function () { done([]); });
   }
   function hasFreeAgents() { return !!(FREE && FREE.length); }
   // "Free agent" on its own when the source still rates him (2K's free agency page); the week his
@@ -508,7 +525,7 @@
     var out = list.slice(0);
     out.sort(function (a, b) {
       var ra = rating(a.id), rb = rating(b.id);
-      return (rb === null ? -1 : rb) - (ra === null ? -1 : ra) || a.name.localeCompare(b.name);
+      return (rb === null ? -1 : rb) - (ra === null ? -1 : ra) || String(a.name || "").localeCompare(String(b.name || ""));
     });
     return out;
   }
@@ -600,7 +617,7 @@
     var bdg = badgeNode(p); if (bdg) { meta.appendChild(bdg); }
     var logo = buildLogo(p); if (logo) { meta.appendChild(logo); }
     var teamEl = textNode("span", "pcard-team", p.team === "FA" ? "Free agent" : p.team);
-    if (p.team !== "FA") { teamEl.appendChild(textNode("span", "pcard-team-name", " · " + p.teamName)); }
+    if (p.team !== "FA" && p.teamName) { teamEl.appendChild(textNode("span", "pcard-team-name", " · " + p.teamName)); }
     meta.appendChild(teamEl);
     body.appendChild(meta);
     card.appendChild(body);
@@ -658,7 +675,7 @@
       (c > 0 ? up : down).push({ p: p, c: c, now: snapRating(p.id), before: snapRating(p.id, selectedSnapshot - 1) });
     });
     // Biggest move first; a tie goes to the better player, so the names a kid knows lead the ±1s.
-    var bySize = function (a, b) { return Math.abs(b.c) - Math.abs(a.c) || b.now - a.now || a.p.name.localeCompare(b.p.name); };
+    var bySize = function (a, b) { return Math.abs(b.c) - Math.abs(a.c) || b.now - a.now || String(a.p.name || "").localeCompare(String(b.p.name || "")); };
     up.sort(bySize); down.sort(bySize);
     return { up: up, down: down };
   }
@@ -903,7 +920,7 @@
     var chip = el("teamChip"), label = chip.querySelector(".team-chip-label");
     clear(label);
     var src = logoUrl(activeTeam);
-    if (src) { var img = document.createElement("img"); img.src = src; img.alt = ""; label.appendChild(img); }
+    if (src) { var img = document.createElement("img"); img.src = src; img.alt = ""; img.addEventListener("error", function () { var m = textNode("span", "team-mono", activeTeam); if (img.parentNode) { img.parentNode.replaceChild(m, img); } }); label.appendChild(img); }
     label.appendChild(document.createTextNode(teamLabel(activeTeam)));
     chip.className = "chip chip-team" + (activeTeam ? " active" : "");
     chip.setAttribute("aria-label", "Team: " + teamLabel(activeTeam) + ". Tap to pick a team");
@@ -919,7 +936,7 @@
       var b = document.createElement("button"); b.type = "button";
       b.className = "team-cell" + (extraClass ? " " + extraClass : "") + (abbr === activeTeam ? " active" : "");
       var src = logoUrl(abbr);
-      if (src) { var img = document.createElement("img"); img.src = src; img.alt = ""; b.appendChild(img); }
+      if (src) { var img = document.createElement("img"); img.src = src; img.alt = ""; img.addEventListener("error", function () { var m = textNode("span", "team-mono", abbr); if (img.parentNode) { img.parentNode.replaceChild(m, img); } }); b.appendChild(img); }
       else if (abbr) { b.appendChild(textNode("span", "team-mono", abbr)); }
       b.appendChild(textNode("span", "", name));
       b.setAttribute("aria-label", name + (abbr === activeTeam ? " (selected)" : ""));
@@ -993,7 +1010,7 @@
     el("invite").hidden = !!(state.watchlist.length || seen || tab === "watch");
   }
   function render() { renderWeekSelect(); renderTeamChip(); redraw(); }
-  function resetAndRedraw() { shownLimit = PAGE; moversOpen = { up: false, down: false }; redraw(); }
+  function resetAndRedraw() { if (!DATA) { return; } shownLimit = PAGE; moversOpen = { up: false, down: false }; redraw(); }
 
   // attribute labels and the ones a kid does not need to see live in SPORTS[...].statLabels / hideStats
 
@@ -1022,7 +1039,7 @@
     var hero = el("bioHero"), list = el("bioList"), statsBox = el("bioStats"), watchBtn = el("watchToggle");
     el("playerTitle").textContent = p.name;
     var tier = tierOf(p);
-    el("playerKicker").textContent = (p.posName || p.pos) + "  ·  " + (p.team === "FA" ? "FREE AGENT" : p.teamFull.toUpperCase()) + (tier ? "  ·  " + SPORT.tiers[tier].kicker : "");
+    el("playerKicker").textContent = (p.posName || p.pos) + "  ·  " + (p.team === "FA" ? "FREE AGENT" : (p.teamFull || "Team unknown").toUpperCase()) + (tier ? "  ·  " + SPORT.tiers[tier].kicker : "");
 
     clear(hero);
     hero.style.background = "linear-gradient(150deg, " + (teamColors[p.team] || "#174a6e") + " 0%, rgba(0,0,0,.55) 140%)";
@@ -1104,7 +1121,7 @@
       clear(statsBox);
       statsBox.appendChild(textNode("div", "kicker", "Top attributes · latest " + SPORT.source + " numbers"));
       var entry = sheet && sheet[String(p.id)];
-      if (!entry) { statsBox.appendChild(textNode("p", "modal-copy", "Attributes are not available right now.")); return; }
+      if (!entry || !entry.stats || typeof entry.stats !== "object") { statsBox.appendChild(textNode("p", "modal-copy", "Attributes are not available right now.")); return; }
       var keys = Object.keys(entry.stats).filter(function (k) { return !SPORT.hideStats[k]; });
       keys.sort(function (a, b) { return entry.stats[b] - entry.stats[a]; });
       keys.slice(0, 8).forEach(function (k) {
@@ -1152,10 +1169,10 @@
       row.appendChild(buildPortrait(p));
       info.className = "roster-info";
       info.appendChild(textNode("b", "", p.name + (isWatched(p.id) ? " ★" : "")));
-      info.appendChild(textNode("small", "", p.pos + " · " + (p.team === "FA" ? "Free agent" + (lastRatedIn(p) ? " · last rated " + lastRatedIn(p) : "") : p.teamFull)));
+      info.appendChild(textNode("small", "", p.pos + " · " + (p.team === "FA" ? "Free agent" + (lastRatedIn(p) ? " · last rated " + lastRatedIn(p) : "") : (p.teamFull || "Team unknown"))));
       row.appendChild(info);
-      var live = rating(p.id) === null ? p.ovr : rating(p.id);
-      row.appendChild(textNode("span", "ovr-badge" + (isClub(live) ? " ovr-99" : ""), String(live)));
+      var live = rating(p.id) === null ? p.ovr : rating(p.id), liveOk = typeof live === "number";
+      row.appendChild(textNode("span", "ovr-badge" + (liveOk && isClub(live) ? " ovr-99" : ""), liveOk ? String(live) : "—"));
       row.addEventListener("click", function () { closeModal("addModal"); openPlayer(p, el("addButton")); });
       list.appendChild(row);
     });
@@ -1171,6 +1188,7 @@
     fetchJson(SPORT.dataUrl + "?t=" + Date.now(), function (doc) {
       btn.disabled = false;
       if (gen !== loadGen) { return; }   // the sport changed while this was in flight: not our file any more
+      if (doc) { doc.players = cleanRows(doc.players, "ratings"); }
       if (!validFeed(doc)) { showToast("Could not read the ratings file"); return; }
       var keepFree = FREE;   // same sport, same free-agent file: useData() drops it, so carry it over (else watched free agents vanish)
       useData(doc);
@@ -1256,7 +1274,7 @@
       var imported;
       try {
         imported = JSON.parse(reader.result);
-        if (imported && imported.sport && SPORTS[imported.sport] && imported.sport !== sport) {
+        if (imported && imported.sport && knownSport(imported.sport) && imported.sport !== sport) {
           showToast("That backup is for " + SPORTS[imported.sport].game + " — switch sports first"); el("importInput").value = ""; return;
         }
         if (validState(imported)) { state = imported; }
@@ -1507,7 +1525,7 @@
     el("searchInput").addEventListener("input", function () {
       var v = this.value;
       window.clearTimeout(searchTimer);
-      searchTimer = window.setTimeout(function () { searchTerm = v; resetAndRedraw(); }, 150);   // one redraw per pause, not per keystroke
+      searchTimer = window.setTimeout(function () { if (!DATA) { return; } searchTerm = v; resetAndRedraw(); }, 150);   // one redraw per pause, not per keystroke
     });
     el("searchClear").addEventListener("click", function () { el("searchInput").value = ""; searchTerm = ""; resetAndRedraw(); el("searchInput").focus(); });
     Array.prototype.forEach.call(document.querySelectorAll(".chip[data-filter]"), function (button) {
@@ -1602,6 +1620,8 @@
     applySport(which);
     try { localStorage.setItem(SPORT_KEY_STORAGE, sport); } catch (e) {}
     DATA = null; byId = {}; statsCache = {}; ABILITY_DEFS = null; searchTerm = ""; activeFilter = "all"; activeTeam = ""; shownLimit = PAGE; selectedSnapshot = 0;
+    window.clearTimeout(searchTimer);   // a search queued under the old sport must not run before the new feed is here
+    el("moversBoard").hidden = true; clear(el("moversBoard"));   // the old sport's Movers board must not sit there while loading
     el("searchInput").value = ""; el("updateButton").disabled = false;
     el("loading").hidden = false; el("loading").className = "empty-state"; clear(el("loading"));
     el("loading").appendChild(textNode("div", "empty-icon", SPORT.icon)); el("loading").appendChild(textNode("strong", "empty-title", "Loading " + SPORT.game + " ratings…"));
@@ -1611,6 +1631,7 @@
     var gen = ++loadGen;   // a second switch while this one is in flight: the late reply is dropped — even A→B→A, which a sport-name check let through
     fetchJson(SPORT.dataUrl, function (doc) {
       if (gen !== loadGen) { return; }
+      if (doc) { doc.players = cleanRows(doc.players, "ratings"); }
       if (!validFeed(doc)) { failBoot("The ratings file looks wrong", "The page loaded, but the " + SPORT.game + " ratings file could not be read. Try again in a minute."); return; }
       useData(doc);
       migrateLegacy();
@@ -1644,7 +1665,7 @@
     });
   }
   function switchSport(which) {
-    if (!SPORTS[which] || which === sport) { return; }
+    if (!knownSport(which) || which === sport) { return; }
     if (tourOn) { endTour("skipped"); }
     ["gameModal", "hoopsModal", "helpModal", "moreModal", "playerModal", "addModal", "teamModal", "faModal"].forEach(closeModal);
     loadSport(which);
@@ -1660,7 +1681,7 @@
     var pick = null, m = /[?&]sport=(nfl|nba)\b/.exec(window.location.search || "");
     if (m) { pick = m[1]; }
     if (!pick) { try { pick = localStorage.getItem(SPORT_KEY_STORAGE); } catch (e) {} }
-    loadSport(SPORTS[pick] ? pick : "nfl");
+    loadSport(knownSport(pick) ? pick : "nfl");
   }
 
   boot();
