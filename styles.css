@@ -169,6 +169,12 @@ html[data-sport="nba"] [data-sport="nfl"], html[data-sport="nfl"] [data-sport="n
   color: #fff; background: rgba(255,255,255,.12);
 }
 .button:active { -webkit-transform: scale(.97); transform: scale(.97); }
+.button:hover { background: rgba(255,255,255,.2); }
+.button-gold:hover { background: #ffd067; }
+.button-quiet:hover { background: #e6ebf1; }
+html[data-theme="dark"] .button-quiet:hover { background: #22344d; }
+.button:disabled { opacity: .45; cursor: default; -webkit-transform: none; transform: none; }
+@media (prefers-reduced-motion: reduce) { .button:active { -webkit-transform: none; transform: none; } }
 .button-gold { color: #0b1f3a; color: var(--gold-ink); background: #fdbb30; background: var(--gold); }
 .button-icon { padding: 0; width: 44px; font-size: 20px; }
 .button-quiet { color: #0b1f3a; color: var(--text); background: #f4f6f9; background: var(--surface-2); border: 1px solid #d9e0e8; border-color: var(--line); }
@@ -526,10 +532,12 @@ html[data-theme="dark"] tr.prow:focus-visible { outline-color: #fdbb30; }
 
 /* ---------- show more / empty / footer ---------- */
 .more-row { text-align: center; margin: 14px 0 4px; }
-.empty-state { margin-top: 14px; padding: 36px 20px; border-radius: 14px; background: #fff; background: var(--surface); border: 1px dashed #d9e0e8; border-color: var(--line); text-align: center; }
-.empty-icon { font-size: 40px; line-height: 1; }
-.empty-title { display: block; margin-top: 10px; font-size: 16px; }
-.empty-hint { margin: 6px auto 0; max-width: 360px; color: #5b6b7c; color: var(--muted); font-size: 13px; }
+/* Empty states: the same clubhouse card as the tour: a stitched gold-edged panel, one sports emoji on a gold-ringed badge, a condensed heading. */
+.empty-state { margin-top: 14px; padding: 28px 20px 26px; border-radius: 14px; background: #fff; background: var(--surface); background-image: -webkit-linear-gradient(top, rgba(253,187,48,.18), rgba(253,187,48,0) 65%); background-image: linear-gradient(to bottom, rgba(253,187,48,.18), rgba(253,187,48,0) 65%); border: 2px dashed rgba(184,134,11,.5); text-align: center; }
+html[data-theme="dark"] .empty-state { background-image: -webkit-linear-gradient(top, rgba(253,187,48,.10), rgba(253,187,48,0) 65%); background-image: linear-gradient(to bottom, rgba(253,187,48,.10), rgba(253,187,48,0) 65%); border-color: rgba(253,187,48,.4); }
+.empty-icon { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; font-size: 32px; line-height: 64px; background: rgba(253,187,48,.22); box-shadow: inset 0 0 0 2px rgba(184,134,11,.6), 0 0 0 4px rgba(253,187,48,.2); }
+.empty-title { display: block; margin-top: 14px; font-size: 24px; line-height: 1.1; font-weight: 900; letter-spacing: .4px; text-transform: uppercase; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
+.empty-hint { margin: 8px auto 0; max-width: 360px; color: #5b6b7c; color: var(--muted); font-size: 13px; }
 .empty-state .button { margin-top: 14px; }
 footer { padding: 26px 0 30px; color: #5b6b7c; color: var(--muted); font-size: 13px; text-align: center; line-height: 1.7; }
 footer a { color: inherit; display: inline-block; min-height: 44px; line-height: 44px; padding: 0 6px; }
@@ -674,15 +682,31 @@ html[data-theme="dark"] .stat-bar { background: #22344d; }
 /* ---------- quick tour (spotlight + tip card) ----------
    One bright ring around the real element, a dimmed page, a small card. z-index 40 sits over the tab bar (10) and the sheets (20).
    Tokens only: navy edge on light, gold on dark (same pairing as the focus ring); type is the page's 19/16/13 scale. */
-.tour-spot { position: fixed; z-index: 40; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(4, 28, 56, .72), 0 0 0 3px #fdbb30; -webkit-transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease; transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease; }
-.tour-tip { position: fixed; z-index: 41; top: 0; left: 0; width: 320px; width: min(320px, calc(100vw - 32px)); max-width: calc(100vw - 16px); padding: 14px 16px 10px; border-radius: 16px; background: #fff; background: var(--surface); color: #0b1f3a; color: var(--text); border: 2px solid #041c38; box-shadow: 0 12px 40px rgba(4, 28, 56, .45); -webkit-transition: top .25s ease, left .25s ease; transition: top .25s ease, left .25s ease; }
+.tour-spot { position: fixed; z-index: 40; border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(4, 28, 56, .72), 0 0 0 3px #fdbb30, 0 0 0 6px rgba(253,187,48,.28); }
+/* the ring pulses once on each step (transform + opacity only); the tip glides by transform */
+.tour-spot.pulse:after { content: ""; position: absolute; top: -3px; right: -3px; bottom: -3px; left: -3px; border-radius: 17px; border: 3px solid #fdbb30; opacity: 0; -webkit-animation: jf-ring .7s ease-out; animation: jf-ring .7s ease-out; }
+@-webkit-keyframes jf-ring { from { opacity: .9; -webkit-transform: scale(1.12); transform: scale(1.12); } to { opacity: 0; -webkit-transform: scale(1); transform: scale(1); } }
+@keyframes jf-ring { from { opacity: .9; -webkit-transform: scale(1.12); transform: scale(1.12); } to { opacity: 0; -webkit-transform: scale(1); transform: scale(1); } }
+/* The tip is a clubhouse card: navy rim (gold on dark), a gold top band, a stitched dashed line just inside the edge. */
+.tour-tip { position: fixed; z-index: 41; top: 0; left: 0; width: 320px; width: min(320px, calc(100vw - 32px)); max-width: calc(100vw - 16px); padding: 16px 18px 10px; border-radius: 16px; background: #fff; background: var(--surface); color: #0b1f3a; color: var(--text); border: 2px solid #041c38; border-top: 8px solid #fdbb30; box-shadow: 0 12px 40px rgba(4, 28, 56, .45); -webkit-transition: -webkit-transform .25s ease; transition: transform .25s ease; }
+.tour-tip:before { content: ""; position: absolute; top: 4px; right: 4px; bottom: 4px; left: 4px; border-radius: 11px; border: 1px dashed rgba(184,134,11,.5); pointer-events: none; }
 html[data-theme="dark"] .tour-tip { border-color: #fdbb30; border-color: var(--gold); }
-.tour-title { margin: 0 0 6px; font-size: 19px; line-height: 1.2; }
+html[data-theme="dark"] .tour-tip:before { border-color: rgba(253,187,48,.4); }
+.tour-title { margin: 0 0 6px; font-size: 24px; line-height: 1.1; font-weight: 900; letter-spacing: .4px; text-transform: uppercase; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
 .tour-text { margin: 0 0 12px; font-size: 16px; line-height: 1.4; }
+.tour-dots { display: -webkit-box; display: -webkit-flex; display: flex; margin: 0 0 6px; }
+.tour-dot { display: block; width: 18px; height: 6px; margin-right: 4px; border-radius: 3px; background: #d9e0e8; background: var(--line); }
+.tour-dot.past { background: rgba(184,134,11,.55); }
+.tour-dot.now { background: #fdbb30; background: var(--gold); box-shadow: 0 0 0 1px rgba(184,134,11,.8); }
+html[data-theme="dark"] .tour-dot.past { background: rgba(253,187,48,.5); }
 .tour-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
 .tour-n { margin-right: auto; font-size: 13px; color: #5b6b7c; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tour-row .button { min-height: 44px; margin-left: 8px; }
-@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-tip { -webkit-transition: none; transition: none; } }
+.tour-row .button:hover { background: #ffd067; }
+.tour-row .button-quiet:hover { background: #e6ebf1; }
+html[data-theme="dark"] .tour-row .button-quiet:hover { background: #22344d; }
+.tour-row .button:disabled { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .tour-tip { -webkit-transition: none; transition: none; } .tour-spot.pulse:after { -webkit-animation: none; animation: none; } .tour-row .button:active { -webkit-transform: none; transform: none; } }
 
 /* ---------- End Zone Run ---------- */
 .footer-egg { margin-top: 6px; background: transparent; font-size: 22px; opacity: .8; }

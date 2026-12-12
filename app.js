@@ -1342,7 +1342,8 @@
     if (below >= th + 14 || below >= above) { y = top + h + 12; } else { y = top - th - 12; }
     y = Math.max(8, Math.min(y, vh - th - 8));
     var x = Math.max(8, Math.min(left + w / 2 - tw / 2, vw - tw - 8));
-    tip.style.top = y + "px"; tip.style.left = x + "px";
+    tip.style.top = "0px"; tip.style.left = "0px";
+    tip.style.webkitTransform = tip.style.transform = "translate(" + Math.round(x) + "px, " + Math.round(y) + "px)";   // moved by transform, so the glide never lays out the page
   }
   var tourRaf = 0;
   function tourSoon() { if (tourRaf) { return; } tourRaf = (window.requestAnimationFrame || window.setTimeout)(function () { tourRaf = 0; tourPlace(); }); }
@@ -1351,6 +1352,9 @@
     clear(tip);
     tip.appendChild(textNode("h3", "tour-title", st.title));
     tip.appendChild(textNode("p", "tour-text", st.text));
+    var dots = document.createElement("div"); dots.className = "tour-dots"; dots.setAttribute("aria-hidden", "true");   // one mark per step; the numbers below say the same in words
+    for (var d = 0; d < T.steps.length; d += 1) { dots.appendChild(textNode("span", "tour-dot" + (d < T.i ? " past" : "") + (d === T.i ? " now" : ""), "")); }
+    tip.appendChild(dots);
     var row = document.createElement("div"); row.className = "tour-row";
     row.appendChild(textNode("span", "tour-n", (T.i + 1) + " / " + T.steps.length));
     var skip = textNode("button", "button button-quiet tour-skip", "Skip"); skip.type = "button"; skip.setAttribute("aria-label", "Skip the tour");
@@ -1364,6 +1368,7 @@
     if (t.closest && t.closest(".topbar")) { window.scrollTo(0, 0); }
     else { try { t.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" }); } catch (e) { t.scrollIntoView(); } }
     tourPlace();
+    T.spot.className = "tour-spot"; void T.spot.offsetWidth; T.spot.className = "tour-spot pulse";   // restart the one-shot ring pulse on every step (opacity + scale only)
     window.setTimeout(tourSoon, 350);
     try { next.focus({ preventScroll: true }); } catch (e) { next.focus(); }
   }
