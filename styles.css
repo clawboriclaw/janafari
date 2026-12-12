@@ -905,3 +905,6 @@ tr.prow.flash-down td { -webkit-animation: jf-tint-down 1.6s ease-out both; anim
 @media (prefers-reduced-motion: reduce) {
   .pcard.flash-up, .pcard.flash-down, tr.prow.flash-up td, tr.prow.flash-down td, .flash-up .change, .flash-down .change { -webkit-animation: none; animation: none; }
 }
+
+/* 320px: Pick players + close fit on the invite's one row; the tour is still in More and the Playbook (the strip no longer wraps to 110px). */
+@media (max-width: 359px) { .invite .invite-tour { display: none; } }
