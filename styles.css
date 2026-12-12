@@ -246,20 +246,16 @@ html[data-sport="nba"] [data-sport="nfl"], html[data-sport="nfl"] [data-sport="n
 .board { padding-top: 6px; min-height: 100vh; }   /* reserves the first screen so the footer is never shoved down by the cards arriving (CLS, UI library R36) */
 .toolbar {
   position: -webkit-sticky; position: sticky; top: 0; z-index: 5;
-  margin: 0 -12px; margin: 0 calc(var(--gutter) * -1); padding: 8px 12px; padding: 8px var(--gutter);
+  margin: 0 -12px; margin: 0 calc(var(--gutter) * -1); padding: 6px 12px; padding: 6px var(--gutter);
   background: #eef1f5; background: var(--bg);
 }
 .toolbar-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
-.toolbar-row + .toolbar-row { margin-top: 8px; }
-/* phone + tablet: the search owns its row; chips and the view toggle share the next one */
-.toolbar-row.merge { -webkit-flex-wrap: wrap; flex-wrap: wrap; }
-.toolbar-row.merge .search-box { -webkit-flex: 1 1 100%; flex: 1 1 100%; }
-.toolbar-row.merge .chips-wrap, .toolbar-row.merge .view-group { margin-top: 8px; }
-@media (max-width: 1024px) {
-  /* Width never depends on the chip labels, so counts arriving can't wrap the view toggle onto a new row (CLS).
-     min-width keeps the rail off the search's line (basis 0 alone would let it squeeze in beside the search at 0px). */
-  .toolbar-row.merge .chips-wrap { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 50%; }
-}
+/* Order, phone + tablet: search · chips (+ cards/list toggle) · Viewing. Gaps are 6px, not 8px + 8px padding, so more roster is on screen.
+   Desktop (below) pairs search and Viewing on the first row and puts chips + the layout toggle under them: no half-empty row. */
+.toolbar > .search-box { display: block; width: 100%; }
+.toolbar > .toolbar-row { margin-top: 6px; }
+.toolbar-row.merge { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
+.toolbar-row.merge .chips-wrap { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; }   /* width never depends on the chip labels, so counts arriving can't reflow the row (CLS) */
 .search-box {
   position: relative; display: block; -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0;
 }
@@ -352,7 +348,9 @@ html[data-theme="dark"] .invite .invite-tour:hover { background: rgba(255,255,25
 html[data-theme="dark"] .invite-close:hover { background: rgba(255,255,255,.10); }
 .invite-close:active { -webkit-transform: scale(.94); transform: scale(.94); }
 .invite-close:disabled { opacity: .3; cursor: default; }
-@media (min-width: 601px) { .invite-sub, .invite-quick { display: inline; } .invite-text { font-size: 13px; } .invite-text b { margin-right: 4px; } .invite .button { margin-left: 8px; } .invite .invite-tour { margin-left: 4px; } }
+@media (min-width: 601px) { .invite-quick { display: inline; } }
+@media (min-width: 1000px) { .invite-sub { display: inline; } }
+@media (min-width: 601px) { .invite-text { font-size: 13px; } .invite-text b { margin-right: 4px; } .invite .button { margin-left: 8px; } .invite .invite-tour { margin-left: 4px; } }
 @media (max-width: 600px) { .invite .invite-tour { text-transform: capitalize; } }
 @media (max-width: 380px) { .invite { padding-left: 10px; } .invite-text { margin-right: 4px; } .invite-text b { font-size: 14px; } .invite .button { margin-left: 2px; padding: 0 8px; } .invite .invite-tour { padding: 0 4px; } .invite-close { margin-left: 0; margin-right: 0; } }
 @media (prefers-reduced-motion: reduce) { .invite .button:active, .invite-close:active { -webkit-transform: none; transform: none; } }
@@ -451,7 +449,7 @@ html[data-sport="nba"] .portrait:not(.has-photo) .portrait-mono {
 }
 
 .pcard-body { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; margin-left: 12px; }
-.pcard-name { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcard-name { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }   /* a long name wraps to a second line instead of being cut */
 .pcard-meta { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; margin-top: 5px; min-width: 0; color: #5b6b7c; color: var(--muted); font-size: 13px; }
 .pcard-meta > * + * { margin-left: 8px; }
 .pos-pill { -webkit-flex: 0 0 auto; flex: 0 0 auto; padding: 2px 7px; border-radius: 6px; background: #f4f6f9; background: var(--surface-2); color: #0b1f3a; color: var(--text); font-size: 13px; font-weight: 600; letter-spacing: .5px; }
@@ -803,7 +801,6 @@ html[data-theme="dark"] .tour-tip { border-color: #fdbb30; border-color: var(--g
 
 @media (max-width: 359px) {
   .pcard-team-name { display: none; }
-  .pcard-name { white-space: normal; }   /* 320px: a long name wraps to two lines instead of being cut */
   .brand-name .wordmark { height: 18px; }   /* 320px: 34px mark + 120px wordmark + two 44px controls fits with room */
   .header-actions #helpButton { display: none; }   /* a third control would crowd the name; More carries Help */
 }
@@ -833,10 +830,12 @@ html[data-theme="dark"] .tour-tip { border-color: #fdbb30; border-color: var(--g
   :root { --gutter: 24px; }
   .brand-name .wordmark { height: 24px; }
   .j-mark { width: 40px; height: 40px; }
-  .toolbar-row.merge { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; }
-  .toolbar-row.merge .search-box { -webkit-flex: 1 1 320px; flex: 1 1 320px; max-width: 460px; margin-right: 14px; }
+  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-column-gap: 14px; column-gap: 14px; align-items: center; padding: 8px var(--gutter); }
+  .toolbar > .search-box { grid-column: 1; grid-row: 1; margin-top: 0; }
+  .toolbar > .week-row { grid-column: 2; grid-row: 1; margin-top: 0; }
+  .toolbar > .week-row .chip { width: auto; min-width: 260px; }
+  .toolbar > .merge { grid-column: 1 / -1; grid-row: 2; margin-top: 8px; }
   .toolbar-row.merge .chips-wrap { -webkit-flex: 0 1 auto; flex: 0 1 auto; }
-  .toolbar-row.merge .chips-wrap, .toolbar-row.merge .view-group { margin-top: 0; }
   .toolbar-row.merge .view-group { margin-left: auto; }
   /* Three roomy columns: a name like "Giannis Antetokounmpo" fits whole at the same type size (four columns cut it to "Giannis Antet…").
      Four only where the wrap is really wider (>=1700px, below). Below 1200px it stays at two: three columns there were ~240-300px wide. */
