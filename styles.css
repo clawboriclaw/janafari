@@ -809,10 +809,13 @@ html[data-theme="dark"] .tour-tip { border-color: #fdbb30; border-color: var(--g
 }
 
 /* ---------- tablet ---------- */
-/* The switch shows just its balls until desktop; Add/Refresh keep only their icons below 860px so the
-   masthead stays one line (at 820px the labelled switch ran into the wordmark). */
-@media (min-width: 601px) and (max-width: 1024px) { .sport-btn .sport-label { display: none; } .sport-btn { padding: 0 10px; } .sport-ic { width: 24px; height: 24px; } }
-@media (min-width: 601px) and (max-width: 860px) { .header-actions .label { display: none; } .header-actions .button { width: 44px; padding: 0; } }
+/* iPad: the game NAMES are back (MADDEN / NBA 2K) beside the icons, without the second "Football/Basketball" line.
+   The documented 820px collision (labelled switch running into the wordmark) came from the wide two-line labels plus the
+   labelled Add/Refresh buttons, so: the small line stays desktop-only; Add/Refresh keep only their icons up to 960px
+   (was 860); and below 720px, where wordmark + switch + five buttons cannot share a row, the switch falls back to icons. */
+@media (min-width: 601px) and (max-width: 1024px) { .sport-btn .sport-label small { display: none; } .sport-btn { padding: 0 10px 0 8px; } .sport-ic { width: 24px; height: 24px; } .sport-label { margin-left: 6px; } .sport-switch { margin: 0 8px; } }
+@media (min-width: 601px) and (max-width: 719px) { .sport-btn .sport-label { display: none; } .sport-btn { padding: 0 10px; } }
+@media (min-width: 601px) and (max-width: 960px) { .header-actions .label { display: none; } .header-actions .button { width: 44px; padding: 0; } }
 @media (min-width: 601px) {
   :root { --gutter: 20px; }
   .masthead { min-height: 60px; }
