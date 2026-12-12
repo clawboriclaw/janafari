@@ -328,6 +328,26 @@ def ratingless_first_checks(browser, base):
         ctx.close()
 
 
+def malformed_feed_checks(browser, base):
+    """Octo r2 P2: a ratings body that parses as JSON but is not a feed object ("oops", 42, [], true, {"players":"x"}) must reach
+    the retry screen (failBoot) with no page error, never throw before validation and leave the page stuck loading."""
+    bodies = ['"oops"', "42", "[]", "true", '{"players":"x"}', '{"iteration":{"id":"w"},"players":[null,1,"x"]}']
+    for sport, path, query in (("nfl", "**/data/ratings.json*", ""), ("nba", "**/data/nba/ratings.json*", "?sport=nba")):
+        for body in bodies:
+            def route(page, body=body, path=path):
+                page.route(path, lambda r: r.fulfill(status=200, content_type="application/json", body=body))
+            ctx, page, errs, _ = new_page(browser, base, query, {}, route)
+            tag = f"malformed {sport} feed {body[:24]}"
+            try:
+                page.wait_for_function("document.querySelector('#loading .empty-title') && /looks wrong|could not/i.test(document.getElementById('loading').innerText)", timeout=10000)
+                shown = True
+            except Exception:
+                shown = False
+            ok(shown, f"{tag}: the retry screen did not appear ({page.inner_text('#loading')[:80]!r})")
+            ok(errs == [], f"{tag}: page errors {errs}")
+            ctx.close()
+
+
 def names_first(base):
     import urllib.request
     return json.load(urllib.request.urlopen(base + "/data/ratings.json"))["players"][0]["name"]
@@ -347,6 +367,7 @@ def main():
             focus_ring_checks(b, f"http://127.0.0.1:{p1}")
             switch_search_checks(b, f"http://127.0.0.1:{p1}")
             ratingless_first_checks(b, f"http://127.0.0.1:{p1}")
+            malformed_feed_checks(b, f"http://127.0.0.1:{p1}")
             b.close()
     finally:
         s1.shutdown(); s2.shutdown(); shutil.rmtree(tmp, ignore_errors=True)

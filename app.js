@@ -285,6 +285,7 @@
   // A feed is usable when it has an iteration id, a believable number of rows, and at least one row that is fully usable
   // (a name and a rating). WHERE that row sits does not matter: a rating-less row first must not hide 527 good players.
   // The rating-less rows themselves are kept and shown as "—".
+  function isFeedDoc(d) { return !!d && typeof d === "object" && !isArray(d); }
   function validFeed(doc) {
     if (!(doc && doc.iteration && typeof doc.iteration.id === "string" && isArray(doc.players) && doc.players.length > 100)) { return false; }
     return doc.players.some(function (p) { return p && typeof p.ovr === "number" && typeof p.name === "string" && p.name !== ""; });
@@ -1191,7 +1192,7 @@
     fetchJson(SPORT.dataUrl + "?t=" + Date.now(), function (doc) {
       btn.disabled = false;
       if (gen !== loadGen) { return; }   // the sport changed while this was in flight: not our file any more
-      if (doc) { doc.players = cleanRows(doc.players, "ratings"); }
+      if (isFeedDoc(doc)) { doc.players = cleanRows(doc.players, "ratings"); } else { doc = null; }   // a string/number/array body is not a feed (Octo r2)
       if (!validFeed(doc)) { showToast("Could not read the ratings file"); return; }
       var keepFree = FREE;   // same sport, same free-agent file: useData() drops it, so carry it over (else watched free agents vanish)
       useData(doc);
@@ -1644,7 +1645,7 @@
     var gen = ++loadGen;   // a second switch while this one is in flight: the late reply is dropped — even A→B→A, which a sport-name check let through
     fetchJson(SPORT.dataUrl, function (doc) {
       if (gen !== loadGen) { return; }
-      if (doc) { doc.players = cleanRows(doc.players, "ratings"); }
+      if (isFeedDoc(doc)) { doc.players = cleanRows(doc.players, "ratings"); } else { doc = null; }   // a string/number/array body is not a feed (Octo r2)
       if (!validFeed(doc)) { failBoot("The ratings file looks wrong", "The page loaded, but the " + SPORT.game + " ratings file could not be read. Try again in a minute."); return; }
       useData(doc);
       migrateLegacy();
