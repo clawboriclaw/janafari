@@ -612,7 +612,9 @@
     ovr.appendChild(document.createTextNode(r === null ? "—" : String(r)));
     ovr.appendChild(textNode("small", "", "OVR"));
     right.appendChild(ovr);
-    if (parts.text) { right.appendChild(textNode("span", "change " + parts.cls, parts.text)); }
+    var move = textNode("span", "pcard-move", "");   // always drawn, so every score sits at the same height with or without a move
+    if (parts.text) { move.appendChild(textNode("span", "change " + parts.cls, parts.text)); }
+    right.appendChild(move);
     card.appendChild(right);
     card.addEventListener("click", function () { openPlayer(p, card); });
     applyFlash(card, p);

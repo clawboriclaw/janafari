@@ -417,13 +417,23 @@ html[data-theme="dark"] .portrait { border-color: #14243b; }
 .pcard-team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Team code only, from tablet up: "SEA · S…" / "WAS · …" were chopped fragments; the logo + code read at a glance. Phones keep the full name (one wide column). */
 @media (min-width: 601px) { .pcard-team-name { display: none; } }
-.pcard-rank { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; color: #5b6b7c; color: var(--muted); }   /* in the right column, in flow — never over the portrait */
-
-.pcard-right { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-left: 10px; text-align: center; min-width: 52px; }
-.ovr { display: block; font-size: 30px; line-height: 1; font-weight: 900; letter-spacing: -1px; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
-.ovr small { display: block; margin-top: 2px; font-size: 11px; letter-spacing: 1.5px; font-weight: 600; color: #5b6b7c; color: var(--muted); }
-.is-99 .ovr { color: #b8860b; }
-html[data-theme="dark"] .is-99 .ovr { color: #fdbb30; color: var(--gold); }
+/* Score column: the rank is a whisper, the rating is a jersey number on a small inset patch (one fixed width, so every
+   score lines up down the page), and the move sits in a reserved row below it. Gold stays the 99-club threshold only. */
+.pcard-rank { display: block; margin-bottom: 2px; font-size: 11px; line-height: 12px; font-weight: 500; letter-spacing: .3px; color: #5b6b7c; color: var(--muted); opacity: .85; }
+.pcard-right { -webkit-flex: 0 0 auto; flex: 0 0 auto; width: 64px; margin-left: 10px; text-align: center; }
+.pcard-move { display: block; min-height: 20px; margin-top: 2px; line-height: 20px; }
+.pcard-move .change { margin-top: 0; vertical-align: top; }
+.ovr {
+  display: block; padding: 3px 0; border-radius: 10px;
+  font-size: 32px; line-height: 1; font-weight: 900; letter-spacing: -.5px;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  background: #eef1f5; background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px #d9e0e8, inset 0 -3px 0 rgba(4,28,56,.08); box-shadow: inset 0 0 0 1px var(--line), inset 0 -3px 0 rgba(4,28,56,.08);
+}
+html[data-theme="dark"] .ovr { background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 -3px 0 rgba(0,0,0,.28); }
+.ovr small { display: block; margin-top: 1px; font-size: 11px; letter-spacing: 1.5px; font-weight: 600; color: #5b6b7c; color: var(--muted); }
+.is-99 .ovr { color: #7a5806; background: rgba(253,187,48,.22); box-shadow: inset 0 0 0 1.5px rgba(184,134,11,.6), inset 0 -3px 0 rgba(184,134,11,.25); }
+html[data-theme="dark"] .is-99 .ovr { color: #fdbb30; color: var(--gold); background: rgba(253,187,48,.12); box-shadow: inset 0 0 0 1.5px rgba(253,187,48,.55), inset 0 -3px 0 rgba(253,187,48,.18); }
 .change { display: inline-block; margin-top: 4px; padding: 1px 6px; border-radius: 6px; font-size: 13px; font-weight: 700; }
 .change-up { color: #12753a; color: var(--up); background: rgba(27,143,74,.12); }
 .change-down { color: #b0301f; color: var(--down); background: rgba(192,57,43,.12); }
