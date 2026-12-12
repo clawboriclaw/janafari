@@ -109,8 +109,7 @@ td, .game-hud, .game-board li, .bio-row dd { font-variant-numeric: tabular-nums;
 .brand-text { min-width: 0; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
 .brand-name { margin: 0; line-height: 0; -webkit-flex: 0 0 auto; flex: 0 0 auto; }   /* the heading IS the wordmark (SVG paths, no font) */
 .brand-name .wordmark { display: block; height: 22px; width: auto; }
-.brand-desc { display: none; margin: 2px 0 0 12px; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.25); font-size: 13px; line-height: 1.2; color: rgba(255,255,255,.72); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (min-width: 1100px) { .brand-desc { display: block; } }   /* only where it can never meet the buttons (a half-width desktop window is ~900px) */
+.brand-desc { display: none; }   /* the clubhouse line repeated what the game switch already says; the masthead keeps three levels: identity + game, the scoreboard strip, the tabs */
 
 .header-actions { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; -webkit-flex: 0 0 auto; flex: 0 0 auto; }
 .header-actions > * + * { margin-left: 8px; }
@@ -176,28 +175,54 @@ html[data-sport="nba"] [data-sport="nfl"], html[data-sport="nfl"] [data-sport="n
 .button .icon { font-size: 18px; line-height: 1; }
 .button .icon + .label { margin-left: 7px; }
 
-/* ---------- the one-line stat strip ---------- */
+/* ---------- the scoreboard strip ----------
+   Level 2 of the masthead: the stats are the segments of ONE dark scoreboard (same inset track as the sport switch),
+   split by thin rules, numbers in the condensed score face. "Updated ..." + Movers sit beside it (desktop) or under it
+   (tablet, phone). On a phone the strip scrolls sideways; a fade on its right edge says there is more. */
 .statline {
   display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap;
   -webkit-box-align: center; -webkit-align-items: center; align-items: center;
-  margin: 0 -4px; padding: 0 0 6px;
+  margin: 2px 0 4px; padding: 0;
   color: rgba(255,255,255,.78); font-size: 13px;
 }
-.statline .stat-source { margin: 4px 6px; font-size: 13px; color: rgba(255,255,255,.6); white-space: nowrap; }
-.statline .stat { margin: 4px; padding: 4px 10px; border-radius: 999px; background: rgba(255,255,255,.08); white-space: nowrap; }
-.statline .stat b { color: #fff; font-size: 16px; margin-right: 4px; }
+.stat-strip-wrap {
+  position: relative; -webkit-box-flex: 0; -webkit-flex: 0 1 auto; flex: 0 1 auto; min-width: 0; margin: 4px 12px 4px 0;
+  border-radius: 12px; background: #020f22; background: rgba(0,0,0,.32);
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.5), 0 1px 0 rgba(255,255,255,.06);
+}
+.stat-strip { display: -webkit-box; display: -webkit-flex; display: flex; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; border-radius: 12px; }
+.stat-strip::-webkit-scrollbar { display: none; }
+.statline .stat {
+  -webkit-flex: 0 0 auto; flex: 0 0 auto; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center;
+  min-height: 40px; margin: 0; padding: 0 14px; border-radius: 0; background: transparent; white-space: nowrap;
+}
+.statline .stat + .stat { border-left: 1px solid rgba(255,255,255,.14); }
+.statline .stat b {
+  margin-right: 7px; color: #fff; font-size: 19px; line-height: 1; font-weight: 900; letter-spacing: -.3px;
+  font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+}
 .statline .stat.gold b { color: #fdbb30; color: var(--gold); }
-/* The riser/drop pills are buttons: they open the Movers board. */
-.statline .stat-btn { font: inherit; color: inherit; border: 0; min-height: 32px; cursor: pointer; }
-.statline .stat-btn:hover { background: rgba(255,255,255,.16); }
+.statline .stat-source { margin: 4px 8px 4px 0; font-size: 13px; color: rgba(255,255,255,.62); white-space: nowrap; }
+/* The riser/drop segments are buttons: they open the Movers board. */
+.statline .stat-btn { font: inherit; color: inherit; border: 0; text-align: left; cursor: pointer; }
+.statline .stat-btn:first-child { border-radius: 12px 0 0 12px; }
+.statline .stat-btn:last-child { border-radius: 0 12px 12px 0; }
+.statline .stat-btn:hover { background: rgba(255,255,255,.12); }
+.statline .stat-btn:active { background: rgba(255,255,255,.2); }
+.statline .stat-btn:disabled { opacity: .5; cursor: default; background: transparent; }
 .statline .stat-up b { color: #4cc77f; }
-/* "Week 3 Ratings · updated …" with the Movers button on its own beside it */
-.source-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; min-width: 0; }
-.chip.movers-btn { -webkit-flex: 0 0 auto; flex: 0 0 auto; min-height: 34px; margin: 0 4px; padding: 0 12px; border-color: rgba(253,187,48,.6); background: rgba(253,187,48,.12); color: #fdbb30; color: var(--gold); }
+.statline .stat-down b { color: #ff7b6e; }
+/* "Week 3 Ratings · updated ..." with the Movers button on its own beside it */
+.source-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; min-width: 0; margin-left: auto; }
+.chip.movers-btn { -webkit-flex: 0 0 auto; flex: 0 0 auto; min-height: 34px; margin: 0; padding: 0 12px; border-color: rgba(253,187,48,.6); background: rgba(253,187,48,.12); color: #fdbb30; color: var(--gold); }
 .chip.movers-btn:hover { background: rgba(253,187,48,.22); }
+.chip.movers-btn:active { background: rgba(253,187,48,.32); }
 .chip.movers-btn.active { background: #fdbb30; background: var(--gold); border-color: #fdbb30; border-color: var(--gold); color: #0b1f3a; color: var(--gold-ink); }
 .chip.movers-btn.active .chip-count { color: #0b1f3a; color: var(--gold-ink); }
-.statline .stat-down b { color: #ff7b6e; }
+@media (min-width: 601px) and (max-width: 1024px) {
+  .stat-strip-wrap { -webkit-flex: 1 1 100%; flex: 1 1 100%; margin-right: 0; }
+  .source-row { margin-left: 0; margin-top: 2px; }
+}
 
 
 /* ---------- tabs ---------- */
@@ -328,6 +353,7 @@ html[data-theme="dark"] .invite-close:hover { background: rgba(255,255,255,.10);
 .invite-close:active { -webkit-transform: scale(.94); transform: scale(.94); }
 .invite-close:disabled { opacity: .3; cursor: default; }
 @media (min-width: 601px) { .invite-sub, .invite-quick { display: inline; } .invite-text { font-size: 13px; } .invite-text b { margin-right: 4px; } .invite .button { margin-left: 8px; } .invite .invite-tour { margin-left: 4px; } }
+@media (max-width: 600px) { .invite .invite-tour { text-transform: capitalize; } }
 @media (max-width: 380px) { .invite { padding-left: 10px; } .invite-text { margin-right: 4px; } .invite-text b { font-size: 14px; } .invite .button { margin-left: 2px; padding: 0 8px; } .invite .invite-tour { padding: 0 4px; } .invite-close { margin-left: 0; margin-right: 0; } }
 @media (prefers-reduced-motion: reduce) { .invite .button:active, .invite-close:active { -webkit-transform: none; transform: none; } }
 .board-note { margin: 8px 0 0; color: #5b6b7c; color: var(--muted); font-size: 13px; }
@@ -742,18 +768,18 @@ html[data-theme="dark"] .tour-tip { border-color: #fdbb30; border-color: var(--g
   .masthead { min-height: 52px; padding: 2px 0; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
   .sport-switch { -webkit-box-ordinal-group: 4; -webkit-order: 3; order: 3; -webkit-flex: 1 1 100%; flex: 1 1 100%; margin: 2px 0 6px; }
   .sport-btn { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
-  /* Fixed height on phone: the pills sit in one swipeable row and the "updated" stamp gets its own line, so the
-     header is the same height before and after the numbers arrive (it used to grow 1 → 3 lines: CLS 0.84, R36).
-     Grid, not flex, so the stamp can own row 2 while row 1 scrolls. */
-  .statline {
-    display: grid; grid-auto-flow: column; grid-auto-columns: max-content; grid-template-rows: 40px 38px;   /* row 2: the stamp + Movers button, same height loaded or not */
-    -webkit-box-align: initial; align-items: center;
-    margin: 0 -12px; padding: 0 8px 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  }
-  .statline::-webkit-scrollbar { display: none; }
-  .statline .stat { justify-self: start; }
-  .statline .source-row { grid-row: 2; grid-column: 1 / span 3; position: -webkit-sticky; position: sticky; left: 0; max-width: calc(100vw - 16px); }   /* pinned: the pills scroll, the stamp + Movers never leave the screen */
-  .statline .stat-source { margin: 0 4px; overflow: hidden; text-overflow: ellipsis; }
+  /* Fixed height on phone: the scoreboard strip is ONE swipeable row (40px) and the "updated" stamp + Movers own the next
+     line (38px), so the header is the same height before and after the numbers arrive (it used to grow 1 → 3 lines: CLS 0.84, R36).
+     The strip fades out on its right edge: a half-seen segment reads as "swipe", not as a clipped box. */
+  .statline { display: block; margin: 2px 0 4px; padding: 0; }
+  .stat-strip-wrap { margin: 0 0 2px; height: 40px; }
+  .stat-strip { height: 40px; scroll-snap-type: x proximity; }
+  .stat-strip:after { content: ""; -webkit-flex: 0 0 28px; flex: 0 0 28px; }
+  .stat-strip-wrap:after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; border-radius: 0 12px 12px 0; pointer-events: none; background: -webkit-linear-gradient(left, rgba(4,28,56,0), #041c38); background: linear-gradient(to right, rgba(4,28,56,0), #041c38); }
+  html[data-theme="dark"] .stat-strip-wrap:after { background: -webkit-linear-gradient(left, rgba(5,16,31,0), #05101f); background: linear-gradient(to right, rgba(5,16,31,0), #05101f); }
+  .statline .stat { scroll-snap-align: start; }
+  .statline .source-row { height: 38px; margin: 0; max-width: 100%; }
+  .statline .stat-source { margin: 0 8px 0 2px; overflow: hidden; text-overflow: ellipsis; }
   .board { padding-top: 2px; }
   .tabs {
     position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;

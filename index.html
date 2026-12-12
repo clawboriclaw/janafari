@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
   <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=45">
+  <link rel="stylesheet" href="styles.css?v=46">
   <script>
     // Set the theme BEFORE first paint so a dark-mode visitor never sees a white flash.
     (function () {
@@ -66,10 +66,12 @@
       <button class="egg-runner" id="eggRunner" type="button" aria-label="Play End Zone Run" title="Catch him!" hidden><span aria-hidden="true">🏃</span></button>
       <button class="egg-runner egg-ball" id="eggBall" type="button" aria-label="Play Janafari Jam" title="Catch it!" hidden><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false" class="mark-ball"><circle cx="16" cy="16" r="13"/><path d="M16 3 V29 M3 16 H29 M6.8 6.8 Q16 14.5 25.2 6.8 M6.8 25.2 Q16 17.5 25.2 25.2"/></svg></button>
       <div class="statline" id="statline" aria-live="polite">
-        <span class="stat"><b id="trackedCount">–</b><span id="trackedLabel">players rated</span></span>
-        <span class="stat gold"><b id="clubCount">–</b><span id="clubLabel">in the 99 Club</span></span>
-        <button class="stat stat-btn stat-up" type="button" id="riserStat" hidden><b id="riserValue">–</b><span id="riserName">biggest riser</span></button>
-        <button class="stat stat-btn stat-down" type="button" id="fallerStat" hidden><b id="fallerValue">–</b><span id="fallerName">biggest drop</span></button>
+        <div class="stat-strip-wrap"><div class="stat-strip">
+          <span class="stat"><b id="trackedCount">–</b><span id="trackedLabel">players rated</span></span>
+          <span class="stat gold"><b id="clubCount">–</b><span id="clubLabel">in the 99 Club</span></span>
+          <button class="stat stat-btn stat-up" type="button" id="riserStat" hidden><b id="riserValue">–</b><span id="riserName">biggest riser</span></button>
+          <button class="stat stat-btn stat-down" type="button" id="fallerStat" hidden><b id="fallerValue">–</b><span id="fallerName">biggest drop</span></button>
+        </div></div>
         <span class="source-row"><span class="stat-source" id="sourceStamp">Loading ratings…</span><button class="chip movers-btn" type="button" data-filter="movers" data-base="chip movers-btn" id="moversChip">▲▼ Movers</button></span>
       </div>
 
@@ -424,7 +426,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=45"></script>
+  <script src="app.js?v=46"></script>
   <script>
     (function () {
       var root = document.documentElement;
