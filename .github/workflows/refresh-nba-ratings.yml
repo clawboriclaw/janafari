@@ -36,10 +36,15 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       run: ${{ steps.check.outputs.run }}
+      careers: ${{ steps.check.outputs.careers }}
     steps:
       - uses: actions/checkout@v4
       - id: check
         run: |
+          # Draft and team history (the careers job below): every Monday in season, and on a manual run.
+          if [ "${{ github.event_name }}" != "schedule" ] || { [ ! "$(date -u +%F)" \< "$SEASON_START" ] && [ "$(date -u +%u)" = "1" ]; }; then
+            echo "careers=true" >> "$GITHUB_OUTPUT"
+          fi
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           elif [ "$(date -u +%F)" \< "$SEASON_START" ]; then
@@ -115,6 +120,60 @@ jobs:
         run: |
           [ -n "$BOT" ] && [ -n "$CHAT" ] || { echo "no Telegram secrets; skipping alert"; exit 0; }
           TEXT="🏀 Janafari NBA 2K ratings refresh FAILED (fetch rc=${RC:-?}). ${REASON:-2K Ratings or the commit step broke} — the page keeps its last good numbers. ${RUN_URL}"
+          curl -fsS -X POST "https://api.telegram.org/bot${BOT}/sendMessage" \
+            --data-urlencode "chat_id=${CHAT}" --data-urlencode "text=${TEXT}" -o /dev/null \
+            || echo "Telegram alert could not be sent"
+
+  # Draft and team history (data/nba/careers.json, from Wikipedia + Wikidata). Its own job, after the
+  # ratings one: a failure here turns the run red and pages the owner but cannot block or lose the
+  # ratings commit. Runs weekly, and after every ratings refresh (the only time a player's team changes).
+  careers:
+    needs: [gate, refresh]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (needs.gate.outputs.careers == 'true' || needs.refresh.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}    # the branch tip, with the snapshot the refresh job just pushed
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Careers tests (offline)
+        run: python3 tools/test_fetch_nba_careers.py
+      - name: Fetch draft and team history
+        id: fetch
+        run: |
+          set +e
+          python3 tools/fetch_nba_careers.py 2> >(tee careers.err >&2)
+          rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          echo "reason=$(tail -n 1 careers.err 2>/dev/null | cut -c1-200)" >> "$GITHUB_OUTPUT"
+      - name: Commit the history
+        if: steps.fetch.outputs.rc == '0'
+        run: |
+          git config user.name "ratings-bot"
+          git config user.email "ratings-bot@users.noreply.github.com"
+          git add data/nba/careers.json
+          git commit -m "NBA draft and team history: $(python3 -c "import json;print(json.load(open('data/nba/careers.json'))['count'])") players"
+          git -c rebase.autoStash=true pull --rebase
+          git push
+      - name: Fail loudly if the fetch broke (rc 2; 3 = unchanged, fine)
+        if: steps.fetch.outputs.rc != '0' && steps.fetch.outputs.rc != '3'
+        run: |
+          echo "fetch_nba_careers.py exited ${{ steps.fetch.outputs.rc }}"
+          exit 1
+      - name: Tell the owner on Telegram if anything failed
+        if: failure()
+        env:
+          BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RC: ${{ steps.fetch.outputs.rc }}
+          REASON: ${{ steps.fetch.outputs.reason }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          [ -n "$BOT" ] && [ -n "$CHAT" ] || { echo "no Telegram secrets; skipping alert"; exit 0; }
+          TEXT="🏀 Janafari draft/team history refresh FAILED (fetch rc=${RC:-?}). ${REASON:-the tests or the commit step broke} — ratings are not affected. ${RUN_URL}"
           curl -fsS -X POST "https://api.telegram.org/bot${BOT}/sendMessage" \
             --data-urlencode "chat_id=${CHAT}" --data-urlencode "text=${TEXT}" -o /dev/null \
             || echo "Telegram alert could not be sent"
