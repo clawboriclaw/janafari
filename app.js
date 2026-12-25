@@ -26,7 +26,7 @@
       key: "nfl", game: "Madden 27", icon: "🏈", noun: "NFL",
       title: "Janafari — Madden 27 Ratings", desc: "Your Madden clubhouse · Madden 27 ratings",
       storageKey: "janafari-v2", legacyKey: "our-madden-27-board-v1", teamKey: "janafari-team",
-      dataUrl: "data/ratings.json", historyUrl: "data/history.json", defsUrl: "data/abilities.json?v=2", statsDir: "data/stats/",
+      dataUrl: "data/ratings.json", historyUrl: "data/history.json", defsUrl: "data/abilities.json?v=2", statsDir: "data/stats/", careersUrl: "data/careers.json",
       freeUrl: "data/free-agents.json",   // everyone EA has stopped rating; see loadFree()
       source: "EA", sourceLong: "EA's official Madden 27 ratings feed", sourceLink: "https://www.ea.com/games/madden-nfl/ratings",
       club: { min: 99, label: "in the 99 Club" },
@@ -73,7 +73,7 @@
       key: "nba", game: "NBA 2K27", icon: "🏀", noun: "NBA",
       title: "Janafari — NBA 2K27 Ratings", desc: "Your 2K clubhouse · NBA 2K27 ratings",
       storageKey: "janafari-nba-v1", legacyKey: null, teamKey: "janafari-nba-team",
-      dataUrl: "data/nba/ratings.json", historyUrl: "data/nba/history.json", defsUrl: "data/nba/badges.json?v=1", statsDir: "data/nba/stats/",
+      dataUrl: "data/nba/ratings.json", historyUrl: "data/nba/history.json", defsUrl: "data/nba/badges.json?v=1", statsDir: "data/nba/stats/", careersUrl: "data/nba/careers.json",
       freeUrl: "data/nba/free-agents.json",   // 2K's free agency list, plus anyone off every roster
       source: "2K Ratings", sourceLong: "the NBA 2K27 Play Now database at 2K Ratings", sourceLink: "https://www.2kratings.com/",
       club: { min: 95, label: "rated 95 or better" },
@@ -129,6 +129,9 @@
   var FREE = null;          // free agents: null = the file has not been read yet, [] = read and empty
   var byId = {};            // id -> player (the feed, plus any free agent once FREE is loaded)
   var statsCache = {};      // team -> {id: {stats, diffs}}
+  var careers = null;       // this sport's draft + team history, read on the first card opened (loadCareers)
+  var careersWaiting = null;   // {gen, list} while that file is on its way
+  var touchedCard = 0;      // openRequest of the card the reader has tapped or tabbed into: late content must not move it
   var state;                // {version:2, watchlist:[ids], snapshots:[{id,label,date,ratings}]}
   var selectedSnapshot = 0;
   var tab = "watch";        // "watch" | "league"
@@ -779,11 +782,11 @@
     el("riserStat").hidden = !moves.up.length; el("fallerStat").hidden = !moves.down.length;
     if (moves.up.length) {
       el("riserValue").textContent = "▲ " + moves.up[0].c;
-      el("riserName").textContent = shortName(moves.up[0].p.name) + " · biggest riser";
+      moverCaption(el("riserName"), moves.up[0].p.name, "biggest riser");
     }
     if (moves.down.length) {
       el("fallerValue").textContent = "▼ " + Math.abs(moves.down[0].c);
-      el("fallerName").textContent = shortName(moves.down[0].p.name) + " · biggest drop";
+      moverCaption(el("fallerName"), moves.down[0].p.name, "biggest drop");
     }
     // "Updated" is when the feed was last pulled — never a snapshot date dressed up as the feed date.
     var snap = state.snapshots[selectedSnapshot];
@@ -791,6 +794,14 @@
     el("sourceStamp").textContent = sameDay(snap.label, upd) ? "Updated " + upd : snap.label + " · updated " + upd;
     el("footerStamp").textContent = DATA.game + " · " + SPORT.source + " checked " + formatDate(DATA.fetched) + " · " + fmtInt(DATA.count) + " players";
     el("moreStamp").textContent = " Last checked " + formatDate(DATA.fetched) + " (" + snap.label + ").";
+  }
+
+  // "Lovett · biggest riser" on one line; a phone stacks the two halves (styles.css)
+  function moverCaption(node, name, what) {
+    clear(node);
+    node.appendChild(textNode("span", "stat-who", shortName(name)));
+    node.appendChild(textNode("span", "stat-sep", " · "));
+    node.appendChild(textNode("span", "stat-what", what));
   }
 
   function renderWeekSelect() {
@@ -1036,33 +1047,219 @@
     return d;
   }
 
+  /* ---------- draft and teams ----------
+     data/careers.json (nflverse) and data/nba/careers.json (Wikipedia). Read on the first card opened, one file per
+     sport. Every part is optional: a fact that is missing or the wrong shape is "not available yet", never a guess,
+     and a missing draft is never "undrafted". */
+  var STOPS_SHOWN = 4;   // more stints than this and the list starts folded: first, "Show all", previous, last
+  function isObject(v) { return !!v && typeof v === "object" && !isArray(v); }
+  function isYear(v) { return typeof v === "number" && v % 1 === 0 && v > 1900 && v < 2100; }
+  function isText(v) { return typeof v === "string" && v !== ""; }
+  function webUrl(v, fallback) { return typeof v === "string" && /^https:\/\//.test(v) ? v : fallback; }
+  // A usable team list, or null. One bad stint spoils the list: a history with a hole in it would be a wrong history.
+  function cleanStints(list) {
+    if (!isArray(list) || !list.length) { return null; }
+    var ok = list.every(function (s) { return isObject(s) && isText(s.team) && isYear(s.from) && isYear(s.to) && s.to >= s.from; });
+    return ok ? list : null;
+  }
+  function cleanDraft(d) {
+    if (!isObject(d)) { return null; }
+    if (d.undrafted === true) { return { undrafted: true }; }
+    return isYear(d.year) && isText(d.team) ? d : null;
+  }
+  function cleanCareers(doc) {
+    if (!isObject(doc) || !isObject(doc.players)) { return null; }
+    var latest = 0;
+    Object.keys(doc.players).forEach(function (id) {
+      var list = cleanStints(doc.players[id] && doc.players[id].teams);
+      if (list) { list.forEach(function (s) { if (s.to > latest) { latest = s.to; } }); }
+    });
+    return { players: doc.players, latest: latest, attribution: isText(doc.attribution) ? doc.attribution : "Draft and roster history from nflverse (CC BY 4.0).",
+      sourceUrl: webUrl(doc.sourceUrl, "https://github.com/nflverse/nflverse-data"), licenseUrl: webUrl(doc.licenseUrl, "https://creativecommons.org/licenses/by/4.0/") };
+  }
+  // cb(null) when the file is missing or wrong; a failure is not remembered, so the next card tries again.
+  function loadCareers(cb) {
+    if (careers) { cb(careers); return; }
+    var gen = loadGen;
+    if (careersWaiting && careersWaiting.gen === gen) { careersWaiting.list.push(cb); return; }
+    var mine = careersWaiting = { gen: gen, list: [cb] };
+    var done = function (doc) {
+      if (careersWaiting === mine) { careersWaiting = null; }
+      if (gen !== loadGen) { return; }   // the other sport's file is no use to this one
+      if (doc) { careers = doc; }
+      mine.list.forEach(function (f) { f(doc); });
+    };
+    fetchJson(SPORT.careersUrl, function (doc) { done(cleanCareers(doc)); }, function () { done(null); });
+  }
+  function fullTeam(code) {
+    var lists = [DATA.players, FREE || []], i, j;
+    for (i = 0; i < lists.length; i += 1) {
+      for (j = 0; j < lists[i].length; j += 1) { if (lists[i][j].team === code && lists[i][j].teamFull) { return lists[i][j].teamFull; } }
+    }
+    return teamLabel(code);
+  }
+  function stintName(s) { return isText(s.label) ? s.label : fullTeam(s.team); }
+  // NFL years are the seasons. NBA years are season START years, so the span runs into the following year.
+  function yearsText(s, now) {
+    var end = sport === "nba" ? s.to + 1 : s.to;
+    if (now) { return s.from + "–Now"; }
+    if (end === s.from) { return String(s.from); }
+    return s.from + "–" + (sport === "nba" && Math.floor(end / 100) === Math.floor(s.from / 100) ? String(end).slice(2) : end);
+  }
+  // A logo only for a club under its present name; an old city gets initials, never today's badge.
+  function teamMark(s) {
+    var mark = textNode("span", "career-mark", isText(s.label) ? initials(s.label) : s.team.slice(0, 3));
+    var src = isText(s.label) ? null : logoUrl(s.team);
+    mark.setAttribute("aria-hidden", "true");
+    if (src) {
+      var img = document.createElement("img"); img.alt = "";
+      img.addEventListener("load", function () { mark.className = "career-mark has-logo"; });
+      img.addEventListener("error", function () { if (img.parentNode) { img.parentNode.removeChild(img); } });
+      img.src = src; mark.appendChild(img);
+    }
+    return mark;
+  }
+  function draftPart(draft, facts) {
+    var box = document.createElement("div"); box.className = "career-draft";
+    if (draft && draft.undrafted) { box.appendChild(textNode("p", "career-big", "No team picked him in the draft.")); return box; }
+    var d = draft || (isYear(facts.draftYear) ? { year: facts.draftYear, round: facts.draftRound, pick: facts.draftPick } : null);
+    if (!d) { box.appendChild(textNode("p", "career-quiet", "Draft info not available yet")); return box; }
+    box.appendChild(textNode("p", "career-big", d.year + " " + SPORT.noun + " Draft"));
+    if (isText(d.team)) {
+      if (isText(d.tradedTo)) {
+        box.appendChild(textNode("p", "", "The " + (isText(d.label) ? d.label : teamLabel(d.team)) + " picked him. Then they traded him to the " + teamLabel(d.tradedTo) + "."));
+      } else { box.appendChild(textNode("p", "", stintName(d) + " picked him")); }
+    }
+    var where = [];
+    if (d.round > 0) { where.push("Round " + d.round); }
+    if (d.pick > 0) { where.push("Pick " + d.pick + " overall"); }
+    if (where.length) { box.appendChild(textNode("p", "career-quiet", where.join(" · "))); }
+    return box;
+  }
+  function teamsPart(stints, p, latest) {
+    var box = document.createElement("div"); box.className = "career-teams";
+    box.appendChild(textNode("h4", "career-sub", sport === "nfl" ? "Teams he played for" : "Teams"));
+    if (!stints) { box.appendChild(textNode("p", "career-quiet", "Team history not available yet")); return box; }
+    var list = document.createElement("ol"), folded = stints.length > STOPS_SHOWN, hidden = [];
+    list.className = "career-list";
+    stints.forEach(function (s, i) {
+      var li = document.createElement("li"), words = document.createElement("span");
+      // "Now" only when the history and today's feed agree
+      var now = i === stints.length - 1 && p.team !== "FA" && s.team === p.team && s.to === latest;
+      li.className = "career-stop"; li.value = i + 1;
+      words.className = "career-words";
+      words.appendChild(textNode("b", "", stintName(s)));
+      words.appendChild(textNode("span", "career-years", yearsText(s, now)));
+      li.appendChild(teamMark(s)); li.appendChild(words); list.appendChild(li);
+      if (folded && i > 0 && i < stints.length - 2) { li.hidden = true; hidden.push(li); }
+    });
+    if (folded) {
+      var row = document.createElement("li"), more = textNode("button", "button button-quiet career-more", "Show all " + stints.length + " stops");
+      row.className = "career-more-row";
+      more.type = "button"; more.setAttribute("aria-expanded", "false");
+      more.addEventListener("click", function () {
+        var open = more.getAttribute("aria-expanded") !== "true";
+        more.setAttribute("aria-expanded", open ? "true" : "false");
+        more.textContent = open ? "Show fewer stops" : "Show all " + stints.length + " stops";
+        hidden.forEach(function (li) { li.hidden = !open; });
+      });
+      row.appendChild(more); list.insertBefore(row, list.childNodes[1]);
+    }
+    box.appendChild(list);
+    if (sport === "nfl") { box.appendChild(textNode("p", "career-note", "Regular-season rosters since 2002")); }
+    return box;
+  }
+  function outLink(text, href) {
+    var a = textNode("a", "career-link", text);
+    a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer";
+    return a;
+  }
+  function creditLine(doc, record) {
+    var line = document.createElement("p"); line.className = "career-credit";
+    if (sport === "nfl") {
+      line.appendChild(textNode("span", "", doc.attribution));
+      line.appendChild(outLink("Source ↗", doc.sourceUrl));
+      line.appendChild(outLink("Licence ↗", doc.licenseUrl));
+    } else {
+      line.appendChild(outLink("From Wikipedia ↗", isText(record.wiki) ? "https://en.wikipedia.org/wiki/" + encodeURIComponent(record.wiki.replace(/ /g, "_")) : "https://en.wikipedia.org/"));
+      line.appendChild(outLink("(CC BY-SA 4.0) ↗", "https://creativecommons.org/licenses/by-sa/4.0/"));
+    }
+    return line;
+  }
+  // doc: undefined while the file is on its way, null when it could not be read
+  function paintCareer(box, p, facts, doc) {
+    clear(box);
+    box.className = "career" + (doc === undefined ? " career-loading" : "");
+    var title = textNode("h3", "career-title", "Draft and teams"); title.id = "careerTitle"; box.appendChild(title);
+    if (doc === undefined) { box.appendChild(textNode("p", "career-quiet", "Looking up draft and teams…")); return; }
+    var record = (doc && Object.prototype.hasOwnProperty.call(doc.players, p.id) && isObject(doc.players[p.id])) ? doc.players[p.id] : {};
+    var draft = cleanDraft(record.draft), stints = cleanStints(record.teams), cols = document.createElement("div");
+    cols.className = "career-cols";
+    cols.appendChild(draftPart(draft, facts));
+    cols.appendChild(teamsPart(stints, p, doc ? doc.latest : 0));
+    box.appendChild(cols);
+    if (draft || stints) { box.appendChild(creditLine(doc, record)); }
+  }
+  // The file can land while the reader is already further down the card: what is under his finger stays put.
+  function fillCareer(box, p, facts, doc) {
+    var body = box.parentNode.parentNode, next = box.nextSibling;
+    var keep = (body.scrollTop > 0 || touchedCard === openRequest) && next.getBoundingClientRect().top < body.getBoundingClientRect().bottom;
+    var before = box.offsetHeight;
+    paintCareer(box, p, facts, doc);
+    if (!keep) { return; }
+    var grew = box.offsetHeight - before;
+    if (grew < 0) { box.style.minHeight = before + "px"; } else { body.scrollTop += grew; }
+  }
+
+  /* ---------- the player card ---------- */
+  var BADGES_SHOWN = 6;
+  var BADGE_ORDER = { legend: 0, "hall of fame": 1, gold: 2, silver: 3, bronze: 4 };
+  function badgeRank(a) {
+    if (sport !== "nba") { return isTop(a) ? 0 : 1; }
+    var k = String(a.type || "").toLowerCase();
+    return BADGE_ORDER.hasOwnProperty(k) ? BADGE_ORDER[k] : 5;
+  }
+  function changeSentence(change) {
+    if (change === null) { return "No earlier rating"; }
+    var before = state.snapshots[selectedSnapshot - 1];
+    var since = " since " + (before ? String(before.label).replace(/ Ratings?$/, "") : "last week");
+    return change === 0 ? "No change" + since : (change > 0 ? "Up " : "Down ") + Math.abs(change) + since;
+  }
+
   function openPlayer(p, opener) {
     var token = ++openRequest;   // any stats response that arrives for an older open is dropped
     var facts = (SPORT.facts && playerBio[slugify(p.name)]) || {};
-    var r = rating(p.id), change = getChange(p.id), parts = changeFor(p);
-    var hero = el("bioHero"), list = el("bioList"), statsBox = el("bioStats"), watchBtn = el("watchToggle");
+    var r = rating(p.id), change = getChange(p.id), parts = changeParts(change);
+    var hero = el("bioHero"), card = el("bioList"), statsBox = el("bioStats"), watchBtn = el("watchToggle");
     el("playerTitle").textContent = p.name;
     var tier = tierOf(p);
-    el("playerKicker").textContent = (p.posName || p.pos) + "  ·  " + (p.team === "FA" ? "FREE AGENT" : (p.teamFull || "Team unknown").toUpperCase()) + (tier ? "  ·  " + SPORT.tiers[tier].kicker : "");
 
     clear(hero);
     hero.style.background = "linear-gradient(150deg, " + (teamColors[p.team] || "#174a6e") + " 0%, rgba(0,0,0,.55) 140%)";
     hero.appendChild(buildPortrait(p));
     var head = document.createElement("div"); head.className = "bio-headline";
-    head.appendChild(textNode("b", "", p.name));
-    head.appendChild(textNode("span", "", teamText(p) + " · " + (p.posName || p.pos) + (p.jersey ? " · #" + p.jersey : "")));
-    if (change !== null) { head.appendChild(textNode("span", "change " + parts.cls, parts.text + " vs " + (state.snapshots[selectedSnapshot - 1] ? state.snapshots[selectedSnapshot - 1].label : "last week"))); }
+    head.appendChild(textNode("b", "bio-team", p.team === "FA" ? "Free agent" : (p.teamFull || "Team unknown")));
+    head.appendChild(textNode("span", "", p.posName || p.pos || ""));
+    if (p.jersey || p.jersey === 0) { head.appendChild(textNode("span", "", "Jersey #" + p.jersey)); }
+    if (tier) { head.appendChild(textNode("span", "bio-tier", SPORT.tiers[tier].kicker)); }
     if (p.gone) {
       head.appendChild(textNode("span", "change change-fa", lastRatedIn(p) ? "Last rated " + lastRatedIn(p) : "Free agent"));
+    } else {
+      head.appendChild(textNode("span", "change " + (change === null ? "change-flat" : parts.cls), changeSentence(change)));
     }
     hero.appendChild(head);
     var big = document.createElement("div"), digits = textNode("span", "", r === null ? "—" : String(r));
     big.className = "bio-ovr"; digits.setAttribute("aria-hidden", "true"); big.appendChild(digits);
     big.appendChild(textNode("span", "sr-only", r === null ? "unknown" : String(r)));
-    big.appendChild(textNode("small", "", "Overall rating")); hero.appendChild(big);
+    big.appendChild(textNode("small", "", "Overall")); hero.appendChild(big);
     if (r !== null) { countUp(digits.firstChild, r); }
 
-    clear(list);
+    // two lists with the draft-and-teams section between them: basics, career, then abilities and championships
+    clear(card);
+    var list = document.createElement("dl"), career = document.createElement("section"), more = document.createElement("dl");
+    list.className = "bio-rows"; more.className = "bio-rows";
+    career.setAttribute("aria-labelledby", "careerTitle");
+    card.appendChild(list); card.appendChild(career); card.appendChild(more);
     list.appendChild(infoRow("Age", dd(p.age ? String(p.age) : "—")));
     list.appendChild(infoRow("Size", dd(heightText(p.height) + (p.weight ? ", " + p.weight + " lb" : "") + (p.wingspan ? " · " + heightText(p.wingspan) + " wingspan" : ""))));
     list.appendChild(infoRow(SPORT.collegeLabel, dd(p.college || facts.college || "—")));
@@ -1072,7 +1269,10 @@
     if (p.abilities && p.abilities.length) {
       var ab = document.createElement("dd"), row = document.createElement("div"), dt = document.createElement("div"), info = document.createElement("button"), help = document.createElement("div");
       var defBox = document.createElement("div"); defBox.className = "ability-def"; defBox.hidden = true;
-      p.abilities.forEach(function (a) {
+      var chips = [], ranked = p.abilities.map(function (a, i) { return { a: a, i: i }; })
+        .sort(function (x, y) { return badgeRank(x.a) - badgeRank(y.a) || x.i - y.i; });
+      ranked.forEach(function (item) {
+        var a = item.a;
         var x = isTop(a), chip = document.createElement("button"), kind = String(a.type || "");
         var badgeTier = sport === "nba" ? kind.toLowerCase().replace("hall of fame", "hof") : "";
         chip.type = "button"; chip.className = "ability" + (x ? " ability-x" : "") + (badgeTier ? " ability-" + badgeTier : ""); chip.setAttribute("aria-expanded", "false");
@@ -1092,8 +1292,26 @@
           if (ea && ea.description && abilityText(a)) { defBox.appendChild(textNode("p", "ability-ea", SPORT.source + " says: " + ea.description)); }
           defBox.hidden = false;
         });
-        ab.appendChild(chip);
+        chip.hidden = chips.length >= BADGES_SHOWN;
+        chips.push(chip); ab.appendChild(chip);
       });
+      if (chips.length > BADGES_SHOWN) {
+        var allLabel = "Show all " + chips.length + " " + SPORT.abilitiesLabel.toLowerCase();
+        var all = textNode("button", "button button-quiet ability-more", allLabel);
+        all.type = "button"; all.setAttribute("aria-expanded", "false");
+        all.addEventListener("click", function () {
+          var open = all.getAttribute("aria-expanded") !== "true";
+          all.setAttribute("aria-expanded", open ? "true" : "false");
+          all.textContent = open ? "Show fewer " + SPORT.abilitiesLabel.toLowerCase() : allLabel;
+          chips.forEach(function (c, i) {
+            if (i < BADGES_SHOWN) { return; }
+            c.hidden = !open;
+            if (!open && c.getAttribute("aria-expanded") === "true") { c.setAttribute("aria-expanded", "false"); defBox.hidden = true; }
+          });
+          if (!open && all.getBoundingClientRect().top < el("bioHero").parentNode.getBoundingClientRect().top) { all.scrollIntoView(); }
+        });
+        ab.appendChild(all);
+      }
       ab.appendChild(defBox);
       row.className = "bio-row bio-row-abilities";
       dt.className = "bio-dt-with-info";
@@ -1106,15 +1324,11 @@
       info.addEventListener("click", function () { var open = help.hidden; help.hidden = !open; info.setAttribute("aria-expanded", open ? "true" : "false"); });
       var ddWrap = document.createElement("dd"); ddWrap.appendChild(ab); ddWrap.appendChild(help);
       row.appendChild(dt); row.appendChild(ddWrap);
-      list.appendChild(row);
-    }
-    if (facts.draftYear) {
-      var draft = dd(String(facts.draftYear)); draft.appendChild(textNode("small", "", "Round " + facts.draftRound + ", pick " + facts.draftPick));
-      list.appendChild(infoRow("Drafted", draft));
+      more.appendChild(row);
     }
     if (facts.superBowls || facts.playoffs) {
-      list.appendChild(infoRow("Super Bowls", yearChips(facts.superBowls, "bio-ring", "No rings yet")));
-      list.appendChild(infoRow("Playoffs", yearChips(facts.playoffs, "bio-year", "Has not made it yet")));
+      more.appendChild(infoRow("Super Bowls", yearChips(facts.superBowls, "bio-ring", "No rings yet")));
+      more.appendChild(infoRow("Playoffs", yearChips(facts.playoffs, "bio-year", "Has not made it yet")));
     }
 
     clear(statsBox);
@@ -1146,7 +1360,15 @@
     }
     paintWatch();
     watchBtn.onclick = function () { toggleWatch(p); closeModal("playerModal"); resetAndRedraw(); };
+    if (careers) { paintCareer(career, p, facts, careers); } else { paintCareer(career, p, facts, undefined); }
     showModal("playerModal", opener);
+    card.parentNode.scrollTop = 0;
+    if (!careers) {
+      loadCareers(function (doc) {
+        if (token !== openRequest) { return; }
+        fillCareer(career, p, facts, doc);
+      });
+    }
   }
 
   /* ---------- add a player: search the real league ---------- */
@@ -1219,7 +1441,8 @@
     }
     modal.hidden = false;
     window.setTimeout(function () {
-      var f = id === "addModal" ? el("addSearch") : (id === "helpModal" ? modal.querySelector(".help-nav a") : (id === "gameModal" ? el("gameOverlayBtn") : (id === "hoopsModal" ? el("hoopsOverlayBtn") : (firstFocusable(modal) || modal.querySelector(".close-button")))));
+      // the player card starts on its close button: the first control inside it is down the page, and focusing that scrolled the hero away
+      var f = id === "addModal" ? el("addSearch") : (id === "helpModal" ? modal.querySelector(".help-nav a") : (id === "gameModal" ? el("gameOverlayBtn") : (id === "hoopsModal" ? el("hoopsOverlayBtn") : ((id !== "playerModal" && firstFocusable(modal)) || modal.querySelector(".close-button")))));
       try { if (f) { f.focus(); } } catch (e) {}
     }, 30);
   }
@@ -1550,6 +1773,9 @@
     el("riserStat").addEventListener("click", function () { openMovers("up"); });
     el("fallerStat").addEventListener("click", function () { openMovers("down"); });
     el("teamChip").addEventListener("click", openTeams);
+    ["pointerdown", "touchstart", "keydown", "click"].forEach(function (type) {
+      el("playerModal").addEventListener(type, function () { touchedCard = openRequest; }, true);
+    });
     Array.prototype.forEach.call(document.querySelectorAll(".sport-btn"), function (b) {
       b.addEventListener("click", function () { switchSport(b.getAttribute("data-sport-pick")); });
     });
@@ -1633,7 +1859,7 @@
   function loadSport(which) {
     applySport(which);
     try { localStorage.setItem(SPORT_KEY_STORAGE, sport); } catch (e) {}
-    DATA = null; byId = {}; statsCache = {}; ABILITY_DEFS = null; searchTerm = ""; activeFilter = "all"; activeTeam = ""; shownLimit = PAGE; selectedSnapshot = 0;
+    DATA = null; byId = {}; statsCache = {}; careers = null; careersWaiting = null; ABILITY_DEFS = null; searchTerm = ""; activeFilter = "all"; activeTeam = ""; shownLimit = PAGE; selectedSnapshot = 0;
     window.clearTimeout(searchTimer);   // a search queued under the old sport must not run before the new feed is here
     el("moversBoard").hidden = true; clear(el("moversBoard"));   // the old sport's Movers board must not sit there while loading
     el("searchInput").value = ""; el("updateButton").disabled = false;

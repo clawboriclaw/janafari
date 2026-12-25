@@ -41,6 +41,20 @@ the football side, **Janafari Jam** on the basketball side (below). In the code,
   closes it. Flag `janafari-tour-v1` (its own key). Replay: ? Playbook → Take a quick tour, ⋯ More → Take the quick tour, the
   invite's Quick tour, or the link `?tour=1`. A device that already has a list or sport saved is not auto-toured.
   Check: `python3 tools/test_tour.py` (Playwright; 3 sizes × 2 sports).
+- **Player card and "Draft and teams".** The card shows the name once (in the header), then team, position, jersey,
+  tier, overall and the change since the previous week in words. Below the basics: who drafted him and every team
+  stint, oldest first; more than 4 stints fold to first · "Show all N stops" · previous · last. Then abilities or
+  badges (the best six, with a button for the rest), championships and attributes.
+  - Data: `data/careers.json` (NFL, `tools/fetch_careers.py`) from [nflverse](https://github.com/nflverse/nflverse-data),
+    [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), draft picks courtesy of Pro Football Reference;
+    `data/nba/careers.json` (`tools/fetch_nba_careers.py`) from Wikipedia
+    ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), article per player) and Wikidata (CC0). The card
+    credits the source. One file per sport, read on the first card opened; if it is missing or malformed the card still works.
+  - Limits: NFL team history starts in 2002 and leaves out practice squads, so it is not every team. NBA years are
+    season start years shown as a span. A missing fact reads "not available yet", never "undrafted". "Now" appears only
+    when the last stint matches the player's team in the ratings feed and reaches the file's latest season.
+  - Check: `python3 tools/test_careers_ui.py` (Playwright, offline, synthetic data).
+- On a phone the header scoreboard is one row of equal columns, so every number is in view without swiping.
 - Every control is at least 44 px tall; the search field uses 16 px text so iOS does not zoom.
 - **Motion (2026-10-26).** A ratings week this device has not shown yet makes each player who moved in it glow green
   (up) or red (down) once, fading over 1.6 s, the first time his card or row scrolls into view. His ▲/▼ pill pops in

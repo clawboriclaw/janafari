@@ -81,6 +81,8 @@ jobs:
       # already installed above, against synthetic data it writes itself (offline; real signings cannot fail it).
       - name: Free-agent page tests (offline)
         run: python3 tools/test_free_agents.py
+      - name: Player card tests (offline)
+        run: python3 tools/test_careers_ui.py
       - name: Fetch the ratings
         id: fetch
         run: |

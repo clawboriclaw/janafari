@@ -171,7 +171,7 @@ with sync_playwright() as pw:
     pg.locator(".pcard").first.click()
     pg.wait_for_selector("#playerModal:not([hidden])")
     pg.wait_for_timeout(600)
-    ck("kicker says FREE AGENT", "FREE AGENT" in pg.inner_text("#playerKicker"), pg.inner_text("#playerKicker"))
+    ck("hero says Free agent", "Free agent" in pg.inner_text("#bioHero"), pg.inner_text("#bioHero"))
     ck("hero says when he was last rated", "Last rated" in pg.inner_text("#bioHero"), pg.inner_text("#bioHero")[:150].replace("\n"," / "))
     ck("attributes loaded for a free agent", pg.locator("#bioStats .stat-row, #bioStats li, #bioStats .attr-row").count()>0 or "Speed" in pg.inner_text("#bioStats"), pg.inner_text("#bioStats")[:80])
     pg.keyboard.press("Escape")

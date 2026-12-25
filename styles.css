@@ -586,19 +586,21 @@ body.modal-open { position: fixed; left: 0; right: 0; overflow: hidden; }
 .bio-hero .portrait { width: 76px; height: 76px; }
 .bio-hero .portrait .portrait-mono { line-height: 72px; font-size: 26px; }
 .bio-headline { -webkit-box-flex: 1; -webkit-flex: 1 1 auto; flex: 1 1 auto; min-width: 0; margin: 0 12px; }
-.bio-headline b { display: block; font-size: 19px; line-height: 1.15; }
-.bio-headline span { display: block; margin-top: 4px; font-size: 13px; opacity: .9; }
-.bio-headline .change { margin-top: 6px; background: rgba(255,255,255,.18); color: #fff; }
-.bio-ovr { -webkit-flex: 0 0 auto; flex: 0 0 auto; text-align: center; font-size: 44px; line-height: 1; font-weight: 900; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
-.bio-ovr small { display: block; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; opacity: .85; white-space: nowrap; }
-.bio-list { margin: 0; }
+.bio-headline b { display: block; font-size: 19px; line-height: 1.2; }
+.bio-headline span { display: block; margin-top: 4px; font-size: 13px; opacity: .95; }
+.bio-headline .bio-tier { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #fdbb30; }
+.bio-headline .change { display: inline-block; margin-top: 8px; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,.45); color: #fff; line-height: 1.3; }
+.bio-ovr { -webkit-flex: 0 0 auto; flex: 0 0 auto; min-width: 76px; padding: 8px 8px 6px; border: 2px solid #fdbb30; border-color: var(--gold); border-radius: 12px; background: #041c38; box-shadow: inset 0 0 0 3px #041c38, inset 0 0 0 4px rgba(253,187,48,.45); text-align: center; font-size: 44px; line-height: 1; font-weight: 900; font-family: "Avenir Next Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif; }
+.bio-ovr small { display: block; font-size: 11px; line-height: 1.2; letter-spacing: .8px; text-transform: uppercase; opacity: .85; white-space: nowrap; }
+.bio-list, .bio-rows { margin: 0; }
 .bio-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: baseline; -webkit-align-items: baseline; align-items: baseline; padding: 8px 0; border-bottom: 1px solid #d9e0e8; border-bottom-color: var(--line); }
-.bio-row dt { -webkit-flex: 0 0 96px; flex: 0 0 96px; color: #5b6b7c; color: var(--muted); font-size: 13px; }
-.bio-row dd { margin: 0; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; font-weight: 600; }
+.bio-row dt { -webkit-flex: 0 0 96px; flex: 0 0 96px; min-width: 0; margin-right: 12px; color: #5b6b7c; color: var(--muted); font-size: 13px; }
+.bio-row dd { margin: 0; -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; font-weight: 600; }
 .bio-row dd small { display: block; font-weight: 500; color: #5b6b7c; color: var(--muted); font-size: 13px; }
 .bio-none { font-weight: 500; color: #5b6b7c; color: var(--muted); }
-.bio-row-abilities dd dd { margin: 0; }
-.bio-dt-with-info { -webkit-flex: 0 0 96px; flex: 0 0 96px; color: #5b6b7c; color: var(--muted); font-size: 13px; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
+.bio-row-abilities { -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; -webkit-box-align: stretch; -webkit-align-items: stretch; align-items: stretch; }
+.bio-row-abilities dd { -webkit-flex: 0 0 auto; flex: 0 0 auto; margin-top: 8px; }
+.bio-row .bio-dt-with-info { -webkit-flex: 0 0 auto; flex: 0 0 auto; min-height: 24px; margin: 4px 0; color: #5b6b7c; color: var(--muted); font-size: 13px; display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; }
 .info-btn { width: 44px; height: 44px; margin: -12px 0 -12px 2px; padding: 0; border: 0; background: transparent; color: #0057b8; color: var(--new); display: -webkit-inline-box; display: -webkit-inline-flex; display: inline-flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
 .info-btn span { display: block; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #0057b8; border-color: var(--new); font: 900 12px/16px Georgia, "Times New Roman", serif; text-align: center; font-style: italic; }
 .info-btn[aria-expanded="true"] span { background: #0057b8; background: var(--new); color: #fff; }
@@ -632,6 +634,39 @@ html[data-theme="dark"] .ability[aria-expanded="true"] { outline-color: #fdbb30;
 .ability-gold { background: #d4a017; color: #0b1f3a; }
 .ability-hof { background: #5a2d81; color: #fff; }
 .ability-legend { background: #1b1b1b; color: #fdbb30; }
+.ability[hidden] { display: none; }
+.ability-more { display: block; width: 100%; min-height: 44px; margin: 0 0 6px; font-size: 13px; }
+
+/* draft and teams: one navy clubhouse panel, gold heading, the same in both themes */
+.career { margin: 14px 0 8px; padding: 14px 14px 6px; border: 1px solid rgba(253,187,48,.45); border-radius: 14px; background: #041c38; color: #fff; }
+.career-loading { min-height: 260px; }   /* holds room for the usual answer, so little moves when it lands */
+.career-title { margin: 0 0 10px; color: #fdbb30; font-size: 16px; line-height: 1.2; letter-spacing: 1.2px; text-transform: uppercase; }
+.career p { margin: 0 0 4px; }
+.career-big { font-size: 19px; font-weight: 800; line-height: 1.25; }
+.career-quiet, .career-note, .career-years { color: #b9c7da; font-size: 13px; }
+.career-sub { margin: 0 0 4px; color: #fdbb30; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; }
+.career-draft { margin-bottom: 14px; }
+.career-list { margin: 0; padding: 0; list-style: none; }
+.career-stop { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; min-height: 48px; padding: 4px 0; }
+.career-stop[hidden] { display: none; }
+.career-mark { -webkit-flex: 0 0 32px; flex: 0 0 32px; position: relative; width: 32px; height: 32px; margin-right: 10px; border: 1px dashed rgba(255,255,255,.55); border-radius: 50%; font-size: 11px; font-weight: 800; line-height: 30px; text-align: center; overflow: hidden; }
+.career-mark img { position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; opacity: 0; }
+.career-mark.has-logo { border-color: transparent; background: #fff; color: transparent; }
+.career-mark.has-logo img { opacity: 1; }
+.career-words { -webkit-box-flex: 1; -webkit-flex: 1; flex: 1; min-width: 0; }
+.career-words b { display: block; line-height: 1.25; }
+.career-years { display: block; font-variant-numeric: tabular-nums; }
+.career .career-more { width: 100%; min-height: 44px; margin: 4px 0; border-color: rgba(253,187,48,.6); background: rgba(253,187,48,.12); color: #fdbb30; font-size: 13px; }
+.career .career-note { margin: 4px 0 8px; }
+.career .career-credit { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.14); color: #b9c7da; font-size: 13px; line-height: 1.45; }
+.career-credit span { display: block; }
+.career-link { display: -webkit-inline-box; display: -webkit-inline-flex; display: inline-flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; min-height: 44px; min-width: 44px; margin-right: 16px; color: #8fbcff; font-weight: 600; }
+.career :focus, .career :focus-visible { outline-color: #fdbb30; }
+@media (min-width: 1025px) {
+  .career-cols { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: start; -webkit-align-items: flex-start; align-items: flex-start; }
+  .career-draft { -webkit-box-flex: 1; -webkit-flex: 1 1 0%; flex: 1 1 0%; margin: 0; padding-right: 18px; }
+  .career-teams { -webkit-box-flex: 1; -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; padding-left: 18px; border-left: 1px solid rgba(255,255,255,.18); }
+}
 .bio-stats { margin-top: 16px; }
 .bio-stats .kicker { margin-bottom: 8px; }
 .stat-row { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-box-align: center; -webkit-align-items: center; align-items: center; padding: 6px 0; }
@@ -793,16 +828,18 @@ html[data-theme="dark"] .tour-row .button-quiet:hover { background: #22344d; }
   .masthead { min-height: 52px; padding: 2px 0; -webkit-flex-wrap: wrap; flex-wrap: wrap; }
   .sport-switch { -webkit-box-ordinal-group: 4; -webkit-order: 3; order: 3; -webkit-flex: 1 1 100%; flex: 1 1 100%; margin: 2px 0 6px; }
   .sport-btn { -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; }
-  /* Fixed height on phone: the scoreboard strip is ONE swipeable row (40px) and the "updated" stamp + Movers own the next
-     line (38px), so the header is the same height before and after the numbers arrive (it used to grow 1 → 3 lines: CLS 0.84, R36).
-     The strip fades out on its right edge: a half-seen segment reads as "swipe", not as a clipped box. */
+  /* Fixed height on phone: the scoreboard strip is ONE row of equal columns (56px), number over caption, so every
+     statistic is in view with nothing to swipe; the "updated" stamp + Movers own the next line (38px). Same height
+     before and after the numbers arrive (it used to grow 1 → 3 lines: CLS 0.84, R36). */
   .statline { display: block; margin: 2px 0 4px; padding: 0; }
-  .stat-strip-wrap { margin: 0 0 2px; height: 40px; }
-  .stat-strip { height: 40px; scroll-snap-type: x proximity; }
-  .stat-strip:after { content: ""; -webkit-flex: 0 0 28px; flex: 0 0 28px; }
-  .stat-strip-wrap:after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px; border-radius: 0 12px 12px 0; pointer-events: none; background: -webkit-linear-gradient(left, rgba(4,28,56,0), #041c38); background: linear-gradient(to right, rgba(4,28,56,0), #041c38); }
-  html[data-theme="dark"] .stat-strip-wrap:after { background: -webkit-linear-gradient(left, rgba(5,16,31,0), #05101f); background: linear-gradient(to right, rgba(5,16,31,0), #05101f); }
-  .statline .stat { scroll-snap-align: start; }
+  .stat-strip-wrap { margin: 0 0 2px; height: 56px; }
+  .stat-strip { height: 56px; overflow: hidden; }
+  .statline .stat { -webkit-flex: 1 1 0%; flex: 1 1 0%; min-width: 0; -webkit-box-orient: vertical; -webkit-flex-direction: column; flex-direction: column; -webkit-box-pack: center; -webkit-justify-content: center; justify-content: center; padding: 0 2px; white-space: normal; text-align: center; }
+  .statline .stat[hidden] { display: none; }
+  .statline .stat b { margin: 0 0 2px; }
+  .statline .stat > span { display: block; max-width: 100%; font-size: 11px; line-height: 1.2; }
+  .stat-who, .stat-what { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat-sep { display: none; }
   .statline .source-row { height: 38px; margin: 0; max-width: 100%; }
   .statline .stat-source { margin: 0 8px 0 2px; overflow: hidden; text-overflow: ellipsis; }
   .board { padding-top: 2px; }

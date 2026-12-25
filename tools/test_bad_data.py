@@ -137,8 +137,8 @@ def run(pw_browser, clean_base, bad_base):
         ok(any("dropped" in w and "ratings" in w for w in warns), f"{sport}: no console.warn for the ratings feed: {warns}")
         # profile of a player with no team
         open_card(page, "Tester Teamless")
-        kicker = page.inner_text("#playerKicker")
-        ok("TEAM UNKNOWN" in kicker.upper(), f"{sport}: teamless profile kicker {kicker!r}")
+        kicker = page.inner_text("#bioHero")
+        ok("TEAM UNKNOWN" in kicker.upper(), f"{sport}: teamless profile hero {kicker!r}")
         ok("Fine Ability" in page.inner_text("#bioList"), f"{sport}: good ability missing next to null ones")
         ok("undefined" not in page.inner_text("#playerModal").lower() and "null" not in page.inner_text("#playerModal").lower(), f"{sport}: undefined/null shown in teamless profile")
         page.keyboard.press("Escape")

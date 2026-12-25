@@ -10,7 +10,7 @@
   <link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png">
   <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=51">
+  <link rel="stylesheet" href="styles.css?v=52">
   <script>
     // Set the theme BEFORE first paint so a dark-mode visitor never sees a white flash.
     (function () {
@@ -178,12 +178,12 @@
     <div class="modal-backdrop" data-close="player"></div>
     <div class="modal-sheet">
       <div class="modal-head">
-        <div><div class="kicker" id="playerKicker">Player card</div><h2 id="playerTitle">Player</h2></div>
+        <h2 id="playerTitle">Player</h2>
         <button class="close-button" type="button" data-close="player" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
         <div class="bio-hero" id="bioHero"></div>
-        <dl class="bio-list" id="bioList"></dl>
+        <div class="bio-list" id="bioList"></div>
         <div class="bio-stats" id="bioStats"></div>
       </div>
       <div class="modal-foot">
@@ -239,8 +239,8 @@
         <label class="backup-action file-action"><b>Restore a backup file</b><span>Choose a previously saved .json file</span><input id="importInput" type="file" accept="application/json,.json"></label>
         <div class="more-info">
           <b>Where the numbers come from.</b>
-          <span data-sport="nfl">Every rating and attribute is EA's official Madden 27 data, saved with this page and checked for updates every day. Nobody types a rating in here.</span>
-          <span data-sport="nba">Every rating, attribute and badge is NBA 2K27 data from 2K Ratings, the Play Now database — saved with this page and checked for updates every day. 2K's own site only shows a top 100. Nobody types a rating in here.</span>
+          <span data-sport="nfl">Every rating and attribute is EA's official Madden 27 data, saved with this page and checked for updates every day. Nobody types a rating in here. Draft and team history is from <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener noreferrer">nflverse</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>), draft picks courtesy of Pro Football Reference.</span>
+          <span data-sport="nba">Every rating, attribute and badge is NBA 2K27 data from 2K Ratings, the Play Now database — saved with this page and checked for updates every day. 2K's own site only shows a top 100. Nobody types a rating in here. Draft and team history is from <a href="https://en.wikipedia.org/" target="_blank" rel="noopener noreferrer">Wikipedia</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 4.0</a>) and Wikidata (CC0).</span>
           <span id="moreStamp"></span><br>
           <a href="https://www.ea.com/games/madden-nfl/ratings" target="_blank" rel="noopener" data-sport="nfl">See EA's ratings page ↗</a>
           <a href="https://www.2kratings.com/" target="_blank" rel="noopener" data-sport="nba">See 2K Ratings ↗</a>
@@ -426,7 +426,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=52"></script>
+  <script src="app.js?v=53"></script>
   <script>
     (function () {
       var root = document.documentElement;
