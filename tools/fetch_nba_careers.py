@@ -298,8 +298,9 @@ def guesses(player, season):
     return out
 
 
-def match(players, photos, index, get_pages, season, today):
-    """id -> (article title, wikitext). index is [(nba id, title)] from Wikidata."""
+def match(players, photos, index, get_pages, season, today, known=None):
+    """id -> (article title, wikitext). index is [(nba id, title)] from Wikidata; known is {id: title} from the last run."""
+    known = known or {}
     by_id, by_name = {}, {}
     for pid, title in index:
         by_id.setdefault(pid, set()).add(title)
@@ -332,6 +333,9 @@ def match(players, photos, index, get_pages, season, today):
 
     ids = {p["id"]: nba_id(p, photos) for p in players}
     attempt([p for p in players if ids[p["id"]] in by_id], lambda p: sorted(by_id[ids[p["id"]]]), True)
+    # 2K sometimes empties the page of a player who just moved (no age, no college), which leaves too little to
+    # match on. The article he was matched to before still stands unless it now contradicts what 2K does say.
+    attempt([p for p in players if p["id"] not in found and p["id"] in known], lambda p: [known[p["id"]]], True)
     attempt([p for p in players if p["id"] not in found],
             lambda p: sorted(by_name.get(norm(p["name"]), set()) | set(guesses(p, season))), False)
     # One article can only be one player.
@@ -339,9 +343,9 @@ def match(players, photos, index, get_pages, season, today):
     return {k: v for k, v in found.items() if titles.count(v[0]) == 1}
 
 
-def build(players, photos, index, get_pages, today, fetched):
+def build(players, photos, index, get_pages, today, fetched, known=None):
     season = today.year if today.month >= 10 else today.year - 1
-    found = match(players, photos, index, get_pages, season, today)
+    found = match(players, photos, index, get_pages, season, today, known)
     out, missing, mismatch = {}, [], []
     for p in players:
         pid = p["id"]
@@ -490,7 +494,8 @@ def run(argv, web=None, data=DATA, out=OUT, today=None):
     players = players + [p for p in load(os.path.join(data, "free-agents.json"))["players"] if p["id"] not in seen]
     old = load(out)
     new = build(players, load(os.path.join(data, "photos.json"), {}), web.index(), web.pages, today,
-                now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+                now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                {i: e["wiki"] for i, e in ((old or {}).get("players") or {}).items() if e.get("wiki")})
     print("careers: %d players, %d matched, %d drafted, %d undrafted, %d with team history, %d missing, %d team mismatches"
           % (len(players), new["count"],
              sum("year" in e.get("draft", {}) for e in new["players"].values()),

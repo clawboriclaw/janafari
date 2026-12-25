@@ -133,6 +133,14 @@ ok("the NBA id decides between namesakes", matched(
     player("chris-smith", "Chris Smith", avatar="https://cdn.nba.com/headshots/nba/latest/260x190/2.png"),
     index, dict(store, **{"Chris Smith": store["Chris Smith (basketball)"]}))["chris-smith"][0] == "Chris Smith (basketball)")
 
+bare_sheet = dict(player("chris-smith", "Chris Smith", age=None), college=None)
+again = lambda who, title: f.match([who], {}, [], pages_from(store), 2026, TODAY, {"chris-smith": title})
+ok("a page 2K emptied is no match by itself", matched(bare_sheet, index, store) == {})
+ok("a page 2K emptied keeps the article matched before",
+   again(bare_sheet, "Chris Smith (basketball)")["chris-smith"][0] == "Chris Smith (basketball)")
+ok("a remembered article that contradicts the age is dropped",
+   again(player("chris-smith", "Chris Smith", team="BOS", height=70), "Chris Smith") == {})
+
 # ---------- a whole run: exit codes and the thin-data guard ----------
 class Fake:
     def __init__(self, store):
@@ -166,6 +174,9 @@ with tempfile.TemporaryDirectory() as d:
             return json.load(open(out)) == stamped
         return False
 
+    thin = [dict(player("p%d" % i, n), **({"age": None, "college": None} if i < 5 else {})) for i, n in enumerate(names)]
+    json.dump({"players": thin}, open(os.path.join(d, "ratings.json"), "w"))
+    ok("a run keeps the players whose 2K page went empty", run(full) == 3 and json.load(open(out)) == stamped)
     ok("thin feed is refused and the good file kept", refused({n: full[n] for n in names[:100]}))
     bare = article(born="2000|3|1", stints=jazz)
     ok("losing many drafts at once is refused", refused(dict(full, **{n: bare for n in names[:60]})))
